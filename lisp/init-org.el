@@ -28,6 +28,9 @@
   :config
   (global-org-modern-mode 1))
 
+(add-hook 'org-mode-hook #'visual-line-mode)
+(setq org-startup-indented t)
+
 ;; 用 MOVE_COUNTER 属性记录任务被推迟的次数。
 (defun chamomile/org-increment-move-counter ()
   "Increment the MOVE_COUNTER property of the current Org heading."

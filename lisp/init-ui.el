@@ -15,8 +15,10 @@
     ;; Maple Mono 用于代码；没有安装时保留 Emacs 的默认字族。
     (when (member "Maple Mono" (font-family-list))
       (set-face-attribute 'default (selected-frame)
-                          :family "Maple Mono"
-                          :height 130
+                          ;:fmaily "Maple Mono"
+                          ;:family "Sarasa Term SC"
+                          :family "LigaMonaco Nerd Font"
+                          :height 140
                           :weight 'regular))
     ;; 普通 Maple Mono 不含中文。只为 CJK 文字指定字体，其他符号照常回退。
     (when (member "Noto Sans CJK SC" (font-family-list))
