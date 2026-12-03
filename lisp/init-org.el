@@ -23,10 +23,43 @@
 
 ;; Org Modern：给 Org 缓冲区现代排版外观（纯显示，不改动文件内容）。
 ;; 随 org 一起懒加载，首次打开 .org 时才启用。
+;;(use-package org-modern
+;;  :after org
+;;  :config
+;;  (global-org-modern-mode 1))
+
 (use-package org-modern
   :after org
+  :ensure t
+  :hook (after-init . (lambda ()
+			(setq org-modern-hide-stars 'leading)
+			(global-org-modern-mode t)))
   :config
-  (global-org-modern-mode 1))
+  ;; 定义各级标题行字符
+  (setq org-modern-star ["◉" "○" "✸" "✳" "◈" "◇" "✿" "❀" "✜"])
+  (setq-default line-spacing 0.1)
+  (setq org-modern-label-border 1)
+  (setq org-modern-table-vectical 2)
+  (setq org-modern-table-horizontal 0)
+
+  ;; 复选框美化
+  (setq org-modern-checkbox
+	'((?X . #("▢✓" 0 2 (composition ((2)))))
+	  (?- . #("▢–" 0 2 (composition ((2)))))
+	  (?\s . #("▢" 0 1 (composition ((1)))))))
+  ;; 列表符号美化
+  (setq org-modern-list
+	'((?- . "•")
+	  (?+ . "◦")
+	  (?* . "▹")))
+  ;; 代码块左边加上一条竖边线
+  (setq org-modern-block-fringe t)
+
+  ;; 属性标签使用上述定义的符号，不由 org-modern 定义
+  (setq org-modern-block-name nil)
+  (setq org-modern-keyword nil)
+  )
+
 
 (add-hook 'org-mode-hook #'visual-line-mode)
 (setq org-startup-indented t)
