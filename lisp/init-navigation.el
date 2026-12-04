@@ -2,12 +2,12 @@
 
 ;;;; 文件、缓冲区和命令选择
 
-;; Ido：模糊选择文件和缓冲区；启动时接管 C-x C-f、C-x b 和其他文件提示。
+;; Ido：模糊选择文件和缓冲区；仅接管 C-x C-f、C-x b。
+;; completing-read 交给下方的 Vertico 处理（Consult 依赖标准补全 API）。
 (use-package ido
   :ensure nil
   :init
   (setq ido-enable-flex-matching t
-        ido-everywhere t
         ido-use-filename-at-point 'guess
         ido-create-new-buffer 'always)
   :config
@@ -111,6 +111,20 @@
   :config
   (winner-mode 1))
 
+;;;; Eshell
+
+;; Eshell：内置 shell（M-x eshell 打开）。
+;; 让 eshell 作为侧边窗口在页面下方打开，而不是占满整个界面。
+;; 若想调整高度，改 window-height（0.3 表示占 Frame 高度的 30%）。
+(use-package eshell
+  :ensure nil
+  :init
+  (add-to-list 'display-buffer-alist
+               '("\\`\\*eshell\\*\\'"
+                 (display-buffer-in-side-window)
+                 (side . bottom)
+                 (window-height . 0.25))))
+
 ;;;; 目录浏览
 
 ;; Dired：Emacs 内置文件管理器。C-x d 打开目录，C-x C-j 定位当前文件。
@@ -192,6 +206,38 @@
           (call-interactively #'find-file-other-window))))))
 
 (keymap-global-set "C-x C-g" #'chamomile/find-file-at-point)
+
+;;;; Vertico 与 Consult
+
+;; Vertico：轻量竖向补全 UI，是 Consult 的推荐搭档。
+;; 接管 completing-read（原来由 ido-everywhere 处理），C-x C-f / C-x b 仍走 ido。
+;; 它是全局补全 UI，必须在启动时启用、无法懒加载（官方推荐写法就是 :init）。
+(use-package vertico
+  :init
+  (vertico-mode 1))
+
+;; Consult：基于 completing-read 的搜索 / 跳转命令，带实时预览。
+;; 用 :bind 懒加载：首次按下对应键时才真正加载 consult。
+;; 注意：全局绑定（"C-x …"）要放在 :map 块之前，否则会被漏掉。
+(use-package consult
+  :bind (("C-x r b" . consult-bookmark)      ; 书签列表（带预览）
+         ("C-x M-:" . consult-complex-command)
+         ;; M-g 跳转
+         (:map goto-map
+               ("g" . consult-goto-line)   ; M-g g 跳转行号（带预览）
+               ("M-g" . consult-goto-line) ; M-g M-g 同上
+               ("i" . consult-imenu)       ; M-g i 当前文件函数 / 符号
+               ("m" . consult-mark)        ; M-g m 本地标记
+               ("o" . consult-outline))    ; M-g o 大纲标题
+         ;; M-s 搜索
+         (:map search-map
+               ("l" . consult-line)        ; M-s l 当前缓冲区行搜索
+               ("r" . consult-ripgrep)     ; M-s r 项目级 ripgrep 搜索
+               ("g" . consult-grep)        ; M-s g 项目级 grep 搜索
+               ("d" . consult-find)))      ; M-s d 按文件名查找
+  :init
+  ;; 输入任意内容都实时预览候选
+  (setq consult-preview-key 'any))
 
 (provide 'init-navigation)
 ;;; init-navigation.el ends here
