@@ -2,8 +2,6 @@
 
 ;;;; 文件、缓冲区和命令选择
 
-;; Ido：模糊选择文件和缓冲区；仅接管 C-x C-f、C-x b。
-;; completing-read 交给下方的 Vertico 处理（Consult 依赖标准补全 API）。
 
 
 ;;;; Git
@@ -207,11 +205,12 @@
 
 ;; Orderless：替代原来 ido-enable-flex-matching 的模糊匹配，支持空格分隔乱序匹配。
 ;; 如果不想多装一个包，也可以删掉这段，改用内置的 (setq completion-styles '(flex basic))。
-(use-package orderless
-  :init
-  (setq completion-styles '(orderless basic)
-        completion-category-defaults nil
-        completion-category-overrides '((file (styles partial-completion)))))
+ (setq completion-styles '(flex basic))
+;; (use-package orderless
+;;   :init
+;;   (setq completion-styles '(orderless basic)
+;;         completion-category-defaults nil
+;;         completion-category-overrides '((file (styles partial-completion)))))
 
 ;; Consult：顺手把 C-x b 也交给 consult-buffer（带实时预览，同时列出最近文件和书签）。
 (use-package consult
@@ -229,8 +228,27 @@
                ("r" . consult-ripgrep)
                ("g" . consult-grep)
                ("d" . consult-find)))
+  :config
+  ;; 关闭切换 buffer 时的自动预览，避免频繁触发大文件或特殊 buffer（如 egfx-browser）重绘
+  (consult-customize
+   consult-buffer
+   consult-buffer-other-window
+   consult-buffer-other-frame
+   consult-project-buffer
+   :preview-key nil))
+
+;;;; 原生浏览器（egfx-browser）
+
+;; EGFX Browser：从官方源自动安装，仅在首次按键或调用命令时懒加载。
+;; 首次安装后执行一次 M-x egfx-install-native 下载预编译原生模块即可。
+;; EGFX Browser：从官方源自动安装，Profile 与下载目录统一收敛到 cache/ 下。
+(use-package egfx-browser
+  :bind ("C-c b" . egfx-browser-open)
   :init
-  (setq consult-preview-key 'any))
+  (let ((egfx-cache-dir (expand-file-name "cache/egfx-browser/" user-emacs-directory)))
+    (setq egfx-browser-profile-directory (expand-file-name "profile/" egfx-cache-dir)
+          egfx-browser-download-directory (expand-file-name "downloads/" egfx-cache-dir))))
+
 
 (provide 'init-navigation)
 ;;; init-navigation.el ends here
