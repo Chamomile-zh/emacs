@@ -141,6 +141,13 @@
 (keymap-global-set "<f5>" #'chamomile/compile)   ; 提示并执行按项目预填的命令
 (keymap-global-set "<f6>" #'chamomile/recompile) ; 重跑当前缓冲区的编译命令
 
+;; 让 *compilation* 窗口固定在底部，占 Frame 高度的 30%。
+(add-to-list 'display-buffer-alist
+             '("\\`\\*compilation\\*\\'"
+               (display-buffer-reuse-window display-buffer-in-side-window)
+               (side . bottom)
+               (window-height . 0.3)))
+
 ;; ANSI Color：把编译进程的颜色转义序列渲染成真正的颜色。
 (use-package ansi-color
   :ensure nil

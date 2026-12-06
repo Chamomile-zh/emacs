@@ -16,10 +16,29 @@
   :defer t
   :init
   (setq org-export-backends '(md)
-        org-log-done 'time)
+        org-log-done 'time
+        org-startup-indented t)
   :config
-  ;; Org 核心也会查询日程文件，比如补全 refile 的目标。
-  (setq org-agenda-files (list chamomile/org-agenda-dir)))
+  (setq org-agenda-files (list chamomile/org-agenda-dir)
+        ;; 配合 Agenda 的 personal / work 视图，C-c C-q 后单键打标签
+        org-tag-alist '(("personal" . ?p)
+                        ("work" . ?w))
+        ;; 日志与计时收入 :LOGBOOK: 抽屉
+        org-log-into-drawer t
+        ;; Refile 跨文件归档 + 适配 Vertico 一次性模糊补全
+        org-refile-targets '((org-agenda-files :maxlevel . 3))
+        org-refile-use-outline-path 'file
+        org-outline-path-complete-in-steps nil
+        ;; 编辑手感与外观
+        org-return-follows-link t
+        org-hide-emphasis-markers t
+        org-special-ctrl-a/e t
+        org-M-RET-may-split-line '((default . nil))
+        ;; 代码块不强制多缩进两格
+        org-edit-src-content-indentation 0)
+
+  ;; 支持 <s TAB 快速插入代码块
+  (require 'org-tempo))
 
 ;; Org Modern：给 Org 缓冲区现代排版外观（纯显示，不改动文件内容）。
 ;; 随 org 一起懒加载，首次打开 .org 时才启用。
@@ -28,37 +47,38 @@
 ;;  :config
 ;;  (global-org-modern-mode 1))
 
+;; Org Modern：给 Org 缓冲区现代排版外观（纯显示，不改动文件内容）。
+;; 仅在首次打开 .org 文件或 Agenda 时按需加载，不拖慢启动。
 (use-package org-modern
-  :after org
-  :ensure t
-  :hook (after-init . (lambda ()
-			(setq org-modern-hide-stars 'leading)
-			(global-org-modern-mode t)))
+  :hook ((org-mode . org-modern-mode)
+         (org-agenda-finalize . org-modern-agenda))
   :config
-  ;; 定义各级标题行字符
-  (setq org-modern-star ["◉" "○" "✸" "✳" "◈" "◇" "✿" "❀" "✜"])
-  (setq-default line-spacing 0.1)
-  (setq org-modern-label-border 1)
-  (setq org-modern-table-vectical 2)
-  (setq org-modern-table-horizontal 0)
+  ;; 隐藏前导星号，定义各级标题行字符
+  (setq org-modern-hide-stars 'leading
+        org-modern-star ["◉" "○" "✸" "✳" "◈" "◇" "✿" "❀" "✜"]
+        org-modern-label-border 1
+        org-modern-table-vertical 2
+        org-modern-table-horizontal 0
+        ;; 代码块左边加上一条竖边线
+        org-modern-block-fringe t
+        ;; 属性标签不由 org-modern 接管
+        org-modern-block-name nil
+        org-modern-keyword nil)
 
   ;; 复选框美化
   (setq org-modern-checkbox
-	'((?X . #("▢✓" 0 2 (composition ((2)))))
-	  (?- . #("▢–" 0 2 (composition ((2)))))
-	  (?\s . #("▢" 0 1 (composition ((1)))))))
+        '((?X . #("▢✓" 0 2 (composition ((2)))))
+          (?- . #("▢–" 0 2 (composition ((2)))))
+          (?\s . #("▢" 0 1 (composition ((1)))))))
+
   ;; 列表符号美化
   (setq org-modern-list
-	'((?- . "•")
-	  (?+ . "◦")
-	  (?* . "▹")))
-  ;; 代码块左边加上一条竖边线
-  (setq org-modern-block-fringe t)
+        '((?- . "•")
+          (?+ . "◦")
+          (?* . "▹")))
 
-  ;; 属性标签使用上述定义的符号，不由 org-modern 定义
-  (setq org-modern-block-name nil)
-  (setq org-modern-keyword nil)
-  )
+  ;; 仅在 Org 缓冲区内增加行距（如果希望全局生效，改回 setq-default）
+  (add-hook 'org-mode-hook (lambda () (setq-local line-spacing 0.1))))
 
 
 (add-hook 'org-mode-hook #'visual-line-mode)

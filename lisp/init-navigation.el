@@ -4,26 +4,7 @@
 
 ;; Ido：模糊选择文件和缓冲区；仅接管 C-x C-f、C-x b。
 ;; completing-read 交给下方的 Vertico 处理（Consult 依赖标准补全 API）。
-(use-package ido
-  :ensure nil
-  :init
-  (setq ido-enable-flex-matching t
-        ido-use-filename-at-point 'guess
-        ido-create-new-buffer 'always)
-  :config
-  (ido-mode 1))
 
-;; Ido Vertical：把候选改成纵向列表，C-n / C-p 选择下一项 / 上一项。
-(use-package ido-vertical-mode
-  :init
-  (setq ido-vertical-define-keys 'C-n-and-C-p-only)
-  :config
-  (ido-vertical-mode 1))
-
-;; Smex：记忆命令使用记录，首次调用时加载。
-(use-package smex
-  :bind (("M-x" . smex)                       ; 搜索所有命令
-         ("M-X" . smex-major-mode-commands))) ; 搜索当前主模式的命令
 
 ;;;; Git
 
@@ -31,57 +12,14 @@
 (use-package magit
   :bind ("C-x g" . magit-status))
 
-;; Diff-hl：在行号旁标记 Git 改动；这里也集中维护状态栏的 +N -M 统计。
+;; Diff-hl：在行号旁标记 Git 改动；状态栏统计见 init-ui.el。
 ;; C-x v [ / C-x v ] 跳到上一处 / 下一处改动，C-x v * 查看当前改动。
-(defvar-local chamomile/git-line-stat nil
-  "Cached Git line counts displayed in the mode line.")
-
-;; 状态栏只读取缓存，不在重绘时启动 Git。
-(add-to-list 'mode-line-misc-info 'chamomile/git-line-stat 'append)
-
-(defun chamomile/update-git-line-stat ()
-  "Cache the current file's saved insertions and deletions relative to HEAD."
-  (let ((stat
-         (when (and buffer-file-name
-                    (not (file-remote-p buffer-file-name))
-                    (eq (vc-backend buffer-file-name) 'Git))
-           (let ((default-directory (file-name-directory buffer-file-name))
-                 (file (file-name-nondirectory buffer-file-name)))
-             (with-temp-buffer
-               ;; 直接调用 Git，路径按字面值处理；二进制文件没有行数。
-               (when (eq 0 (process-file "git" nil '(t nil) nil "--literal-pathspecs"
-                                         "diff" "--no-ext-diff" "--no-textconv"
-                                         "--numstat" "HEAD" "--" file))
-                 (goto-char (point-min))
-                 (when (looking-at "\\([0-9]+\\)\t\\([0-9]+\\)\t")
-                   (let ((added (string-to-number (match-string 1)))
-                         (removed (string-to-number (match-string 2))))
-                     (unless (and (zerop added) (zerop removed))
-                       (format "  +%d -%d" added removed))))))))))
-    (unless (equal stat chamomile/git-line-stat)
-      (setq chamomile/git-line-stat stat)
-      (force-mode-line-update))))
-
-(defun chamomile/update-git-line-stat-after-magit ()
-  "Refresh cached counts for open files in the current Magit repository."
-  (when-let* ((root (magit-toplevel))
-              ((not (file-remote-p root))))
-    (dolist (buffer (buffer-list))
-      (with-current-buffer buffer
-        (when (and (bound-and-true-p diff-hl-mode)
-                   buffer-file-name
-                   (string-prefix-p root buffer-file-name))
-          (chamomile/update-git-line-stat))))))
-
 (defun chamomile/enable-git-gutter ()
-  "Show Git change indicators and line counts for the current tracked file."
+  "为 Git 已跟踪的本地文件启用行边改动标记。"
   (when (and buffer-file-name
              (not (file-remote-p buffer-file-name))
              (eq (vc-backend buffer-file-name) 'Git))
-    (diff-hl-mode 1)
-    (add-hook 'after-save-hook #'chamomile/update-git-line-stat nil t)
-    (add-hook 'after-revert-hook #'chamomile/update-git-line-stat nil t)
-    (chamomile/update-git-line-stat)))
+    (diff-hl-mode 1)))
 
 (use-package diff-hl
   :commands diff-hl-mode
@@ -90,26 +28,46 @@
   ;; 只处理 Git 已跟踪的本地文件，Markdown 也适用。
   (add-hook 'find-file-hook #'chamomile/enable-git-gutter 20)
   :config
-  ;; Magit 刷新时同步更新行边标记和状态栏统计。
-  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh)
-  (add-hook 'magit-post-refresh-hook #'chamomile/update-git-line-stat-after-magit))
+  ;; Magit 刷新时同步更新行边标记。
+  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 
 ;;;; 窗口管理
 
-;; Windmove：Shift + 方向键切换到对应方向的窗口，首次使用才加载。
-(use-package windmove
-  :ensure nil
-  :bind (("S-<left>" . windmove-left)
-         ("S-<right>" . windmove-right)
-         ("S-<up>" . windmove-up)
-         ("S-<down>" . windmove-down)))
+;; Ace Window：多窗口时用主行字母直接跳转或操作窗口，首次按键才加载。
+(defun chamomile/aw-kill-buffer-and-window (window)
+  "Kill the buffer in WINDOW and delete WINDOW."
+  (with-selected-window window
+    (kill-buffer-and-window)))
 
-;; Winner：C-c <left> / C-c <right> 撤销 / 重做窗口布局。
-;; 从启动就启用，才能记录第一次撤销之前的布局。
-(use-package winner
-  :ensure nil
+(use-package ace-window
+  :bind (("M-o" . ace-window)
+         ([remap other-window] . ace-window))
+  :init
+  (setq aw-keys '(?a ?s ?d ?f ?g ?h ?j ?k ?l)
+        aw-scope 'frame
+        aw-background t)
   :config
-  (winner-mode 1))
+  ;; X + 窗口字母：关闭指定窗口并杀掉其 Buffer（放在 :config 中保持懒加载）。
+  (add-to-list 'aw-dispatch-alist
+               '(?X chamomile/aw-kill-buffer-and-window "Kill Buffer and Window"))
+  :custom-face
+  (aw-leading-char-face ((t (:foreground "#dc322f" :height 3.0 :weight bold)))))
+
+;; ;; Windmove：Shift + 方向键切换到对应方向的窗口，首次使用才加载。
+;; (use-package windmove
+;;   :ensure nil
+;;   :bind (("S-<left>" . windmove-left)
+;;          ("S-<right>" . windmove-right)
+;;          ("S-<up>" . windmove-up)
+;;          ("S-<down>" . windmove-down)))
+
+;; ;; Winner：C-c <left> / C-c <right> 撤销 / 重做窗口布局。
+;; ;; 从启动就启用，才能记录第一次撤销之前的布局。
+;; (use-package winner
+;;   :ensure nil
+;;   :defer 1
+;;   :config
+;;   (winner-mode 1))
 
 ;;;; Eshell
 
@@ -118,12 +76,21 @@
 ;; 若想调整高度，改 window-height（0.3 表示占 Frame 高度的 30%）。
 (use-package eshell
   :ensure nil
+  :defer t
   :init
   (add-to-list 'display-buffer-alist
                '("\\`\\*eshell\\*\\'"
                  (display-buffer-in-side-window)
                  (side . bottom)
-                 (window-height . 0.25))))
+                 (window-height . 0.25)))
+  :config
+  ;; 带颜色的简洁提示符：蓝色路径 + 高亮箭头
+  (setq eshell-prompt-regexp "^[^❯\n]*❯ "
+        eshell-prompt-function
+        (lambda ()
+          (concat
+           (propertize (abbreviate-file-name (eshell/pwd)) 'face 'font-lock-keyword-face)
+           (propertize " ❯ " 'face 'font-lock-constant-face)))))
 
 ;;;; 目录浏览
 
@@ -212,31 +179,57 @@
 ;; Vertico：轻量竖向补全 UI，是 Consult 的推荐搭档。
 ;; 接管 completing-read（原来由 ido-everywhere 处理），C-x C-f / C-x b 仍走 ido。
 ;; 它是全局补全 UI，必须在启动时启用、无法懒加载（官方推荐写法就是 :init）。
+;;;; Vertico、Orderless 与 Consult
+
+;; Vertico：接管所有补全（包括 C-x C-f、C-x b、M-x）。
+;; 默认已支持 C-n / C-p 切换候选。
 (use-package vertico
   :init
   (vertico-mode 1))
 
-;; Consult：基于 completing-read 的搜索 / 跳转命令，带实时预览。
-;; 用 :bind 懒加载：首次按下对应键时才真正加载 consult。
-;; 注意：全局绑定（"C-x …"）要放在 :map 块之前，否则会被漏掉。
-(use-package consult
-  :bind (("C-x r b" . consult-bookmark)      ; 书签列表（带预览）
-         ("C-x M-:" . consult-complex-command)
-         ;; M-g 跳转
-         (:map goto-map
-               ("g" . consult-goto-line)   ; M-g g 跳转行号（带预览）
-               ("M-g" . consult-goto-line) ; M-g M-g 同上
-               ("i" . consult-imenu)       ; M-g i 当前文件函数 / 符号
-               ("m" . consult-mark)        ; M-g m 本地标记
-               ("o" . consult-outline))    ; M-g o 大纲标题
-         ;; M-s 搜索
-         (:map search-map
-               ("l" . consult-line)        ; M-s l 当前缓冲区行搜索
-               ("r" . consult-ripgrep)     ; M-s r 项目级 ripgrep 搜索
-               ("g" . consult-grep)        ; M-s g 项目级 grep 搜索
-               ("d" . consult-find)))      ; M-s d 按文件名查找
+;; Vertico 内置扩展：找文件时获得接近 Ido 的目录体验
+;; （RET 进入目录，Backspace 按整级目录删除）。
+(use-package vertico-directory
+  :after vertico
+  :ensure nil
+  :bind (:map vertico-map
+              ("RET" . vertico-directory-enter)
+              ("DEL" . vertico-directory-delete-char)
+              ("M-DEL" . vertico-directory-delete-word))
+  :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
+
+;; Savehist（内置）：记录 M-x 和各类补全历史，Vertico 会自动把常用项排在前面。
+;; 直接替代原来的 smex，路径已在 early-init.el 中指向 cache/history。
+(use-package savehist
+  :ensure nil
   :init
-  ;; 输入任意内容都实时预览候选
+  (savehist-mode 1))
+
+;; Orderless：替代原来 ido-enable-flex-matching 的模糊匹配，支持空格分隔乱序匹配。
+;; 如果不想多装一个包，也可以删掉这段，改用内置的 (setq completion-styles '(flex basic))。
+(use-package orderless
+  :init
+  (setq completion-styles '(orderless basic)
+        completion-category-defaults nil
+        completion-category-overrides '((file (styles partial-completion)))))
+
+;; Consult：顺手把 C-x b 也交给 consult-buffer（带实时预览，同时列出最近文件和书签）。
+(use-package consult
+  :bind (("C-x b" . consult-buffer)          ; 替代原 ido 的切换缓冲区
+         ("C-x r b" . consult-bookmark)
+         ("C-x M-:" . consult-complex-command)
+         (:map goto-map
+               ("g" . consult-goto-line)
+               ("M-g" . consult-goto-line)
+               ("i" . consult-imenu)
+               ("m" . consult-mark)
+               ("o" . consult-outline))
+         (:map search-map
+               ("l" . consult-line)
+               ("r" . consult-ripgrep)
+               ("g" . consult-grep)
+               ("d" . consult-find)))
+  :init
   (setq consult-preview-key 'any))
 
 (provide 'init-navigation)

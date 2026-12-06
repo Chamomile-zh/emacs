@@ -2,6 +2,16 @@
 
 ;;;; 文件保存与退出
 
+;; Vundo：可视化撤销树，按 C-x u 时才懒加载。
+;; 树视图内用 f/b 前进后退，n/p 切换分支，RET 确认，q 退出。
+(use-package vundo
+  :bind ("C-x u" . vundo)
+  :config
+  ;; 使用 Unicode 线条绘制撤销树，并启用紧凑显示。
+  (setq vundo-glyph-alist vundo-unicode-symbols
+        vundo-compact-display t))
+
+
 ;; 不创建备份和锁文件；用短回答确认操作。
 (setq make-backup-files nil
       create-lockfiles nil

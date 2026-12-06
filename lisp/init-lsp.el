@@ -32,6 +32,8 @@
 (use-package eglot
   :ensure nil
   :commands eglot-ensure
+  :bind (:map eglot-mode-map
+              ("C-c f" . eglot-format-buffer)); 格式化代码
   :init
   (dolist (entry chamomile/eglot-local-servers)
     (dolist (mode (cdr entry))
@@ -79,10 +81,26 @@
     (when (bound-and-true-p corfu-mode)
       (corfu-mode -1))))
 
+;; 在编辑 .el 配置文件时启用 Corfu 自动补全。
+(defun chamomile/corfu-for-elisp ()
+  "Enable automatic Corfu completion in Emacs Lisp buffers."
+  (setq-local corfu-auto t)
+  (corfu-mode 1))
+
+;; 在 Eshell 中启用 Corfu 补全。
+(defun chamomile/corfu-for-eshell ()
+  "Enable Corfu completion in Eshell."
+  (setq-local corfu-auto t              ; 若觉得打字时弹窗太频繁，可改成 nil，仅按 TAB 弹出
+              corfu-quit-at-boundary t  ; 敲空格等边界字符时自动关闭弹窗
+              corfu-quit-no-match t)    ; 无匹配项时自动关闭弹窗
+  (corfu-mode 1))
+
 (use-package corfu
   :commands corfu-mode
-  :hook ((eglot-managed-mode . chamomile/corfu-for-eglot)
-         (lisp-interaction-mode . chamomile/prepare-scratch-completion))
+:hook ((eglot-managed-mode . chamomile/corfu-for-eglot)
+       (lisp-interaction-mode . chamomile/prepare-scratch-completion)
+       (emacs-lisp-mode . chamomile/corfu-for-elisp)
+         (eshell-mode . chamomile/corfu-for-eshell))
   :custom
   ;; 输入一个字符后立即请求候选，不额外等待；点号仍是成员补全触发键。
   (corfu-auto-delay 0.0)
