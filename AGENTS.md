@@ -1,6 +1,6 @@
 # AGENTS.md — Chamomile Emacs 配置
 
-本文件帮助后续的 AI / 协作者快速理解、修改这套 Emacs 配置。所有源码注释、模块说明均为中文。
+本文件帮助后续的 AI / 协作者快速理解、修改这套 Emacs 配置。所有源码注释、文档字符串和模块说明均使用英文；面向用户的界面文案按需保留原语言。
 
 ## 1. 项目概况
 
@@ -49,10 +49,10 @@
 
 ## 4. 代码约定（务必遵守）
 
-- 模块文件命名 `lisp/init-*.el`，文件头 `;;; init-xxx.el --- 描述 -*- lexical-binding: t; -*-`，结尾 `(provide 'init-xxx)`。
+- 模块文件命名 `lisp/init-*.el`，文件头 `;;; init-xxx.el --- English description -*- lexical-binding: t; -*-`，结尾 `(provide 'init-xxx)`。
 - 在 `init.el` 里按依赖顺序 `require` 新模块。
 - 自定义函数/变量统一前缀 **`chamomile/`**。
-- 注释用中文；分节用 `;;;;`；单条说明用 `;;`。
+- 源码注释与文档字符串用英文；分节用 `;;;;`；单条说明用 `;;`。
 - 统一用 `use-package`：
   - 内置包必须加 `:ensure nil`（eglot、ido、dired、org、python、windmove、winner、ffap、ansi-color 等）。
   - 懒加载优先用 `:defer` / `:commands` / `:bind` / `:hook` / `:mode` / `:after`；新增包时先找合适的懒加载入口，只有必须全局常驻的 minor-mode 才可例外。

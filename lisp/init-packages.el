@@ -1,22 +1,22 @@
 ;;; init-packages.el --- Package policy and Custom settings -*- lexical-binding: t; -*-
 
-;;;; Custom 持久化
+;;;; Custom persistence
 
-;; Custom 写入独立文件，不覆盖手写配置。
+;; Store Custom settings separately to avoid overwriting handwritten configuration.
 (setq custom-file (expand-file-name "custom.el" user-emacs-directory))
 (when (file-readable-p custom-file)
   (load custom-file nil 'nomessage))
 
-;;;; 软件源与安装策略
+;;;; Package archives and installation policy
 
-;; package.el：使用 MELPA 和 GNU ELPA 管理插件。
+;; package.el: manage packages through MELPA and GNU ELPA.
 (require 'package)
 (setq package-archives
       '(("melpa" . "https://melpa.org/packages/")
         ("gnu"   . "https://elpa.gnu.org/packages/")))
 
-;; use-package：声明插件配置和懒加载入口，首次缺包时自动安装。
-;; 包激活由 early-init.el 的 quickstart 缓存负责，不手动重复初始化。
+;; use-package: declare package settings and lazy entry points; install missing packages.
+;; early-init.el configures quickstart activation; do not initialize packages again here.
 (require 'use-package)
 (setq use-package-always-ensure t)
 
@@ -28,7 +28,7 @@
      (package-refresh-contents)
      (apply install args))))
 
-;; 本地索引过期时才刷新重试；已安装的包不需要联网。
+;; Refresh and retry only when local indexes are stale; installed packages need no network.
 (advice-add 'package-install :around #'chamomile/package-install-with-refresh)
 
 (provide 'init-packages)

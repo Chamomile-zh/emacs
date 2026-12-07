@@ -1,19 +1,19 @@
 ;;; init-navigation.el --- Navigation, windows, search and Git -*- lexical-binding: t; -*-
 
-;;;; 文件、缓冲区和命令选择
+;;;; File, buffer, and command selection
 
 
 
 ;;;; Git
 
-;; Magit：C-x g 打开当前仓库的状态与操作面板，首次使用才加载。
+;; Magit: C-x g opens repository status and actions; load on first use.
 (use-package magit
   :bind ("C-x g" . magit-status))
 
-;; Diff-hl：在行号旁标记 Git 改动；状态栏统计见 init-ui.el。
-;; C-x v [ / C-x v ] 跳到上一处 / 下一处改动，C-x v * 查看当前改动。
+;; Diff-hl: mark Git changes beside line numbers; init-ui.el handles mode-line counts.
+;; C-x v [ / C-x v ] visits the previous / next change; C-x v * shows the current change.
 (defun chamomile/enable-git-gutter ()
-  "为 Git 已跟踪的本地文件启用行边改动标记。"
+  "Enable gutter change indicators for a local file tracked by Git."
   (when (and buffer-file-name
              (not (file-remote-p buffer-file-name))
              (eq (vc-backend buffer-file-name) 'Git))
@@ -22,16 +22,16 @@
 (use-package diff-hl
   :commands diff-hl-mode
   :init
-  ;; 等 VC 刷新状态后再启用，确保首次打开就会安排绘制标记。
-  ;; 只处理 Git 已跟踪的本地文件，Markdown 也适用。
+  ;; Enable after VC refreshes its state so indicators are drawn on the first visit.
+  ;; Handle only local files tracked by Git, including Markdown files.
   (add-hook 'find-file-hook #'chamomile/enable-git-gutter 20)
   :config
-  ;; Magit 刷新时同步更新行边标记。
+  ;; Refresh gutter indicators when Magit refreshes.
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 
-;;;; 窗口管理
+;;;; Window management
 
-;; Ace Window：多窗口时用主行字母直接跳转或操作窗口，首次按键才加载。
+;; Ace Window: select or act on windows with home-row keys; load on the first key invocation.
 (defun chamomile/aw-kill-buffer-and-window (window)
   "Kill the buffer in WINDOW and delete WINDOW."
   (with-selected-window window
@@ -45,13 +45,13 @@
         aw-scope 'frame
         aw-background t)
   :config
-  ;; X + 窗口字母：关闭指定窗口并杀掉其 Buffer（放在 :config 中保持懒加载）。
+  ;; X + window letter: kill its buffer and close the window; keep this in :config for lazy loading.
   (add-to-list 'aw-dispatch-alist
                '(?X chamomile/aw-kill-buffer-and-window "Kill Buffer and Window"))
   :custom-face
   (aw-leading-char-face ((t (:foreground "#dc322f" :height 3.0 :weight bold)))))
 
-;; ;; Windmove：Shift + 方向键切换到对应方向的窗口，首次使用才加载。
+;; ;; Windmove: Shift + arrow selects a window in that direction; load on first use.
 ;; (use-package windmove
 ;;   :ensure nil
 ;;   :bind (("S-<left>" . windmove-left)
@@ -59,8 +59,8 @@
 ;;          ("S-<up>" . windmove-up)
 ;;          ("S-<down>" . windmove-down)))
 
-;; ;; Winner：C-c <left> / C-c <right> 撤销 / 重做窗口布局。
-;; ;; 从启动就启用，才能记录第一次撤销之前的布局。
+;; ;; Winner: C-c <left> / C-c <right> undoes / redoes window layouts.
+;; ;; Enable at startup to record the layout preceding the first undo.
 ;; (use-package winner
 ;;   :ensure nil
 ;;   :defer 1
@@ -69,9 +69,9 @@
 
 ;;;; Eshell
 
-;; Eshell：内置 shell（M-x eshell 打开）。
-;; 让 eshell 作为侧边窗口在页面下方打开，而不是占满整个界面。
-;; 若想调整高度，改 window-height（0.3 表示占 Frame 高度的 30%）。
+;; Eshell: the built-in shell, opened with M-x eshell.
+;; Open it in a bottom side window instead of using the entire display.
+;; Adjust window-height to change its size (0.3 means 30% of the frame height).
 (use-package eshell
   :ensure nil
   :defer t
@@ -82,7 +82,7 @@
                  (side . bottom)
                  (window-height . 0.25)))
   :config
-  ;; 带颜色的简洁提示符：蓝色路径 + 高亮箭头
+  ;; A compact colored prompt: blue path and highlighted arrow.
   (setq eshell-prompt-regexp "^[^❯\n]*❯ "
         eshell-prompt-function
         (lambda ()
@@ -90,11 +90,11 @@
            (propertize (abbreviate-file-name (eshell/pwd)) 'face 'font-lock-keyword-face)
            (propertize " ❯ " 'face 'font-lock-constant-face)))))
 
-;;;; 目录浏览
+;;;; Directory browsing
 
-;; Dired：Emacs 内置文件管理器。C-x d 打开目录，C-x C-j 定位当前文件。
-;; 默认显示权限、大小和时间等详情；按 ( 可切换显示。
-;; 目录优先，并用另一个 Dired 窗口的目录作为复制 / 移动目标。
+;; Dired: the built-in file manager; C-x d opens a directory, C-x C-j locates the current file.
+;; Show permissions, sizes, and times by default; press ( to toggle details.
+;; List directories first; use another Dired window's directory as the copy / move target.
 (use-package dired
   :ensure nil
   :init
@@ -103,19 +103,19 @@
         dired-recursive-copies 'always
         dired-recursive-deletes 'top)
   :bind (:map dired-mode-map
-              ("b" . dired-up-directory) ; 返回上一级，保留原来的 ^
-              ("C-c C-e" . wdired-change-to-wdired-mode))) ; 编辑文件名，C-c C-c 提交
+              ("b" . dired-up-directory) ; Go up a directory; retain the original ^ binding
+              ("C-c C-e" . wdired-change-to-wdired-mode))) ; Edit file names; C-c C-c commits changes
 
-;;;; 项目、搜索与跳转
+;;;; Projects, search, and navigation
 
-;; 内置 project.el：除了 Git 等版本控制标记，也认最近的语言构建文件。
-;; C-x p g 从识别出的项目根搜索；这里只登记选项，不提前加载 project.el。
+;; Built-in project.el: recognize nearby language build files as well as VC markers such as Git.
+;; C-x p g searches from the detected root; register options without loading project.el early.
 (with-eval-after-load 'project
   (dolist (marker '("Cargo.toml" "build.zig" "CMakeLists.txt"
                     "GNUmakefile" "makefile" "Makefile" "go.mod"))
     (add-to-list 'project-vc-extra-root-markers marker)))
 
-;; C-c s：递归搜索选区内容；无选区时提示输入搜索条件。
+;; C-c s: recursively search for the selection, or prompt when no region is active.
 (defun chamomile/rgrep-selected (beg end)
   "Search for the active region with rgrep, or prompt when there is no region."
   (interactive (if (use-region-p)
@@ -127,11 +127,11 @@
 
 (keymap-global-set "C-c s" #'chamomile/rgrep-selected)
 
-;; C-c i m：用 Imenu 跳到当前缓冲区内的函数、类型或其他条目。
+;; C-c i m: use Imenu to jump to functions, types, or other entries in the current buffer.
 (keymap-global-set "C-c i m" #'imenu)
 
-;; FFAP：从光标处识别路径；C-x C-g 在另一个窗口打开，也支持 C/C++ 头文件。
-;; 第一次被 Ido 或文件跳转命令用到时，才扫描系统头文件目录。
+;; FFAP: detect paths at point; C-x C-g opens them in another window, including C/C++ headers.
+;; Scan system header directories only when first needed by Ido or file navigation commands.
 (defun chamomile/get-gcc-cpp-include-dirs ()
   "Return the include paths of the newest GCC C++ headers on this system."
   (let ((base-dir "/usr/include/c++"))
@@ -164,7 +164,7 @@
         (if-let* ((file (locate-file header (cons default-directory ffap-c-path))))
             (find-file-other-window file)
           (message "Header not found in ffap-c-path: %s" header))
-      ;; 非 #include 行必须从实际光标位置猜测，不要从行首猜。
+      ;; Outside #include lines, guess from the actual cursor position rather than the line start.
       (let ((file (ffap-guesser)))
         (if (and file (file-exists-p file))
             (find-file-other-window file)
@@ -172,21 +172,21 @@
 
 (keymap-global-set "C-x C-g" #'chamomile/find-file-at-point)
 
-;;;; Vertico 与 Consult
+;;;; Vertico and Consult
 
-;; Vertico：轻量竖向补全 UI，是 Consult 的推荐搭档。
-;; 接管 completing-read（原来由 ido-everywhere 处理），C-x C-f / C-x b 仍走 ido。
-;; 它是全局补全 UI，必须在启动时启用、无法懒加载（官方推荐写法就是 :init）。
-;;;; Vertico、Orderless 与 Consult
+;; Vertico: a lightweight vertical completion UI recommended for use with Consult.
+;; Takes over completing-read from ido-everywhere; C-x C-f / C-x b still use Ido.
+;; This global completion UI must start immediately; :init is the recommended setup.
+;;;; Vertico, Orderless, and Consult
 
-;; Vertico：接管所有补全（包括 C-x C-f、C-x b、M-x）。
-;; 默认已支持 C-n / C-p 切换候选。
+;; Vertico: handles all completion, including C-x C-f, C-x b, and M-x.
+;; C-n / C-p selects candidates by default.
 (use-package vertico
   :init
   (vertico-mode 1))
 
-;; Vertico 内置扩展：找文件时获得接近 Ido 的目录体验
-;; （RET 进入目录，Backspace 按整级目录删除）。
+;; Built-in Vertico extension: Ido-like directory navigation when finding files
+;; (RET enters directories; Backspace deletes a directory component).
 (use-package vertico-directory
   :after vertico
   :ensure nil
@@ -196,15 +196,15 @@
               ("M-DEL" . vertico-directory-delete-word))
   :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
 
-;; Savehist（内置）：记录 M-x 和各类补全历史，Vertico 会自动把常用项排在前面。
-;; 直接替代原来的 smex，路径已在 early-init.el 中指向 cache/history。
+;; Built-in Savehist: save command and completion history so Vertico can prioritize frequent choices.
+;; Replaces smex; early-init.el redirects its file to cache/history.
 (use-package savehist
   :ensure nil
   :init
   (savehist-mode 1))
 
-;; Orderless：替代原来 ido-enable-flex-matching 的模糊匹配，支持空格分隔乱序匹配。
-;; 如果不想多装一个包，也可以删掉这段，改用内置的 (setq completion-styles '(flex basic))。
+;; Orderless: replace ido-enable-flex-matching with space-separated matching in any order.
+;; To avoid another package, remove this block and use built-in (setq completion-styles '(flex basic)).
  (setq completion-styles '(flex basic))
 ;; (use-package orderless
 ;;   :init
@@ -212,9 +212,9 @@
 ;;         completion-category-defaults nil
 ;;         completion-category-overrides '((file (styles partial-completion)))))
 
-;; Consult：顺手把 C-x b 也交给 consult-buffer（带实时预览，同时列出最近文件和书签）。
+;; Consult: bind C-x b to consult-buffer, with live preview, recent files, and bookmarks.
 (use-package consult
-  :bind (("C-x b" . consult-buffer)          ; 替代原 ido 的切换缓冲区
+  :bind (("C-x b" . consult-buffer)          ; Replace Ido buffer switching
          ("C-x r b" . consult-bookmark)
          ("C-x M-:" . consult-complex-command)
          (:map goto-map
@@ -229,7 +229,7 @@
                ("g" . consult-grep)
                ("d" . consult-find)))
   :config
-  ;; 关闭切换 buffer 时的自动预览，避免频繁触发大文件或特殊 buffer（如 egfx-browser）重绘
+  ;; Disable automatic buffer previews to avoid redrawing large or special buffers such as egfx-browser.
   (consult-customize
    consult-buffer
    consult-buffer-other-window
@@ -237,11 +237,11 @@
    consult-project-buffer
    :preview-key nil))
 
-;;;; 原生浏览器（egfx-browser）
+;;;; Native browser (egfx-browser)
 
-;; EGFX Browser：从官方源自动安装，仅在首次按键或调用命令时懒加载。
-;; 首次安装后执行一次 M-x egfx-install-native 下载预编译原生模块即可。
-;; EGFX Browser：从官方源自动安装，Profile 与下载目录统一收敛到 cache/ 下。
+;; EGFX Browser: install from the official archive; load on first key or command invocation.
+;; After installation, run M-x egfx-install-native once to download the prebuilt native module.
+;; Keep the browser profile and downloads under cache/.
 (use-package egfx-browser
   :bind ("C-c b" . egfx-browser-open)
   :init

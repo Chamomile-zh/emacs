@@ -1,23 +1,23 @@
 ;;; init-editor.el --- Editing defaults and text commands -*- lexical-binding: t; -*-
 
-;;;; 文件保存与退出
+;;;; Saving files and exiting
 
-;; Vundo：可视化撤销树，按 C-x u 时才懒加载。
-;; 树视图内用 f/b 前进后退，n/p 切换分支，RET 确认，q 退出。
+;; Vundo: load the visual undo tree on C-x u.
+;; In the tree, f/b moves forward/back, n/p switches branches, RET accepts, q quits.
 (use-package vundo
   :bind ("C-x u" . vundo)
   :config
-  ;; 使用 Unicode 线条绘制撤销树，并启用紧凑显示。
+  ;; Draw the undo tree with Unicode lines and use a compact layout.
   (setq vundo-glyph-alist vundo-unicode-symbols
         vundo-compact-display t))
 
 
-;; 不创建备份和锁文件；用短回答确认操作。
+;; Disable backup and lock files; use short confirmation answers.
 (setq make-backup-files nil
       create-lockfiles nil
       use-short-answers t)
 
-;; 自动保存只写恢复副本，不覆盖源文件；用完整路径的散列区分同名文件。
+;; Auto-save recovery copies without overwriting sources; hash full paths to avoid collisions.
 (let ((directory (expand-file-name "auto-save/" chamomile/cache-dir)))
   (unless (file-directory-p directory)
     (with-file-modes #o700
@@ -25,7 +25,7 @@
   (setq auto-save-default t
         auto-save-file-name-transforms `((".*" ,directory sha256))))
 
-;; C-x C-c 或关闭窗口退出：用底部文字确认未保存的修改，不弹系统对话框。
+;; On C-x C-c or frame close, confirm unsaved changes with text prompts, not GUI dialogs.
 (defun chamomile/exit-with-text-prompts (exit &rest args)
   "Run EXIT with ARGS, using text prompts instead of GUI dialogs."
   (let ((use-dialog-box nil)
@@ -34,42 +34,42 @@
 
 (advice-add 'save-buffers-kill-emacs :around #'chamomile/exit-with-text-prompts)
 
-;; 打开文件或 Dired 时即恢复位置，并自动重载未编辑的外部改动。
+;; Restore positions in files and Dired, and auto-reload external changes in unmodified buffers.
 (global-auto-revert-mode 1)
 (save-place-mode 1)
 
-;;;; 基础编辑
+;;;; Basic editing
 
-;; 禁用提示音，启用系统剪贴板和主选区；缩进用空格，Tab 显示宽度为 4。
+;; Disable the bell; enable clipboard and primary selection; indent with spaces and display tabs at width 4.
 (setq ring-bell-function 'ignore
       select-enable-clipboard t
       select-enable-primary t)
 (setq-default indent-tabs-mode nil
               tab-width 4)
 
-;; 自动闭合括号；选中文本后直接输入可替换选区。
+;; Close pairs automatically; typing replaces the active selection.
 (electric-pair-mode 1)
 (delete-selection-mode 1)
 
-;; Rainbow Delimiters：按嵌套深度给括号上色，首次进入编程缓冲区时才加载。
+;; Rainbow Delimiters: color delimiters by nesting depth; load on entering a programming buffer.
 (use-package rainbow-delimiters
   :hook (prog-mode . rainbow-delimiters-mode))
 
-;; M-/：取消旧的手动文本补全；自动弹窗由 init-lsp.el 中的 Corfu 提供。
+;; Unbind M-/ manual text completion; Corfu in init-lsp.el provides automatic popups.
 (keymap-global-unset "M-/")
 
-;;;; 多光标和常用编辑命令
+;;;; Multiple cursors and common editing commands
 
-;; Multiple Cursors：同时编辑多行或多处匹配，首次按键才加载。
+;; Multiple Cursors: edit lines or matches simultaneously; load on the first key invocation.
 (use-package multiple-cursors
-  :bind (("C-S-c C-S-c" . mc/edit-lines)           ; 给选区中的每一行加光标
-         ("C->" . mc/mark-next-like-this)           ; 向后加选匹配
-         ("C-<" . mc/mark-previous-like-this)       ; 向前加选匹配
-         ("C-c C-<" . mc/mark-all-like-this)        ; 加选缓冲区内所有匹配
-         ("C-c C-s" . mc/skip-to-next-like-this)    ; 跳过当前匹配，改选下一处
-         ("C-c C-d" . mc/unmark-next-like-this)))  ; 移除最后一个向后的匹配光标
+  :bind (("C-S-c C-S-c" . mc/edit-lines)           ; Add a cursor to each selected line
+         ("C->" . mc/mark-next-like-this)           ; Select the next match
+         ("C-<" . mc/mark-previous-like-this)       ; Select the previous match
+         ("C-c C-<" . mc/mark-all-like-this)        ; Select all matches in the buffer
+         ("C-c C-s" . mc/skip-to-next-like-this)    ; Skip the current match and select the next
+         ("C-c C-d" . mc/unmark-next-like-this)))  ; Remove the last cursor added at a following match
 
-;; C-,：复制当前行，保持光标在同一列。
+;; C-,: duplicate the current line while preserving the cursor column.
 (defun chamomile/duplicate-line ()
   "Duplicate the current line and keep point at the same position on it."
   (interactive)
@@ -81,9 +81,9 @@
 
 (keymap-global-set "C-," #'chamomile/duplicate-line)
 
-;;;; 行尾空白
+;;;; Trailing whitespace
 
-;; 默认高亮行尾空白；C-c w 手动清理，部分语言保存时自动清理。
+;; Highlight trailing whitespace; C-c w removes it, and selected languages clean it on save.
 (setq-default show-trailing-whitespace t)
 (keymap-global-set "C-c w" #'delete-trailing-whitespace)
 
@@ -103,24 +103,24 @@
                 rust-mode-hook zig-mode-hook))
   (add-hook hook #'chamomile/auto-clean-whitespace-on-save))
 
-;;;; Emacs Lisp 编辑
+;;;; Emacs Lisp editing
 
-;; C-c C-j：求值光标前的表达式并插入结果，仅在 Emacs Lisp 模式下绑定。
+;; C-c C-j: evaluate the preceding expression and insert its value in Emacs Lisp buffers.
 (with-eval-after-load 'elisp-mode
   (keymap-set emacs-lisp-mode-map "C-c C-j" #'eval-print-last-sexp))
 
-;;;; 文档阅读（PDF / EPUB）
+;;;; Document reading (PDF / EPUB)
 
-;; EMuReader：基于 MuPDF 的通用文档阅读器，替代 doc-view 和 nov.el。
-;; find-file 打开 PDF/EPUB/MOBI/CBZ 等会自动进入 emureader-mode。
-;; 依赖系统库 libmupdf（Arch: sudo pacman -S libmupdf）；首次使用前需执行
-;; M-x emureader-build 编译原生动态模块，之后无需重复。
+;; EMuReader: a MuPDF-based document reader replacing doc-view and nov.el.
+;; Opening PDF/EPUB/MOBI/CBZ files with find-file automatically uses emureader-mode.
+;; Requires libmupdf (Arch: sudo pacman -S libmupdf); run M-x emureader-build
+;; once before first use to compile the native dynamic module.
 (use-package emureader
   :defer t
   :config
-  ;; 深色主题下反转文档颜色，让白底 PDF 变成暗色；单文档可用
-  ;; M-x emureader-dark-mode 临时切换。
-  ;; 注：0.4.0 只有缓冲局部的 emureader-dark-mode，无全局版本。
+  ;; Invert document colors for dark themes; toggle individual documents with
+  ;; M-x emureader-dark-mode.
+  ;; Version 0.4.0 provides only buffer-local emureader-dark-mode, not a global mode.
   (add-hook 'emureader-mode-hook #'emureader-dark-mode))
 
 (provide 'init-editor)
