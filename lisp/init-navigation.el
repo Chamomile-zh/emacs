@@ -127,9 +127,47 @@
 
 ;;;; Projects, search, and navigation
 
-;; Built-in project.el: recognize nearby language build files as well as VC markers such as Git.
-;; C-x p g searches from the detected root; register options without loading project.el early.
-(with-eval-after-load 'project
+(defun chamomile/project-refresh-dashboard ()
+  "Refresh an existing Dashboard after updating the known project list."
+  (when (and (boundp 'dashboard-buffer-name)
+             (get-buffer dashboard-buffer-name))
+    (with-current-buffer dashboard-buffer-name
+      (dashboard-insert-startupify-lists t))))
+
+(defun chamomile/project-add ()
+  "Remember the current project and refresh Dashboard without opening it.
+Outside a project, prompt for a project directory.  Only its path is saved."
+  (interactive)
+  (require 'project)
+  (let* ((project (project-current t))
+         (root (abbreviate-file-name (project-root project))))
+    (project-remember-project project)
+    (unless (member root (project-known-project-roots))
+      (user-error "Project is excluded from the known project list: %s" root))
+    (chamomile/project-refresh-dashboard)
+    (message "Add Projects：%s" root)))
+
+(defun chamomile/project-forget (root)
+  "Forget project ROOT and refresh Dashboard, leaving all files untouched."
+  (interactive
+   (progn
+     (require 'project)
+     (unless (project-known-project-roots)
+       (user-error "Project list is null"))
+     (list (project-prompt-project-dir "Choose project to delete：" nil t))))
+  (require 'project)
+  (when (y-or-n-p (format "Remove from project list: %s?" root))
+    (project-forget-project root)
+    (chamomile/project-refresh-dashboard)))
+
+;; Dashboard reads project.el's known roots; keep project management on demand.
+;; C-x p retains its built-in commands and the existing Org link shortcuts.
+(use-package project
+  :ensure nil
+  :bind (("C-c p a" . chamomile/project-add)
+         ("C-c p d" . chamomile/project-forget)
+         ("C-c p p" . project-switch-project))
+  :config
   (dolist (marker '("Cargo.toml" "build.zig" "CMakeLists.txt"
                     "GNUmakefile" "makefile" "Makefile" "go.mod"))
     (add-to-list 'project-vc-extra-root-markers marker)))
@@ -149,7 +187,7 @@
 ;; C-c i m: use Imenu to jump to functions, types, or other entries in the current buffer.
 (keymap-global-set "C-c i m" #'imenu)
 
-;; FFAP: detect paths at point; C-x C-g opens them in another window, including C/C++ headers.
+;; FFAP: detect paths at point; C-c o opens them in another window, including C/C++ headers.
 ;; Scan system header directories only when first needed by Ido or file navigation commands.
 (defun chamomile/get-gcc-cpp-include-dirs ()
   "Return the include paths of the newest GCC C++ headers on this system."
@@ -189,7 +227,9 @@
             (find-file-other-window file)
           (call-interactively #'find-file-other-window))))))
 
-(keymap-global-set "C-x C-g" #'chamomile/find-file-at-point)
+(keymap-global-set "C-c o" #'chamomile/find-file-at-point)
+;; Keep cancellation available even after the C-x prefix, including on config reload.
+
 
 ;;;; Vertico and Consult
 

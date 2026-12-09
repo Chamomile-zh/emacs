@@ -103,17 +103,13 @@
          ("C-c C-s" . mc/skip-to-next-like-this)    ; Skip the current match and select the next
          ("C-c C-d" . mc/unmark-next-like-this)))  ; Remove the last cursor added at a following match
 
-;; C-,: duplicate the current line while preserving the cursor column.
-(defun chamomile/duplicate-line ()
-  "Duplicate the current line and keep point at the same position on it."
-  (interactive)
-  (let ((offset (- (point) (line-beginning-position)))
-        (line (buffer-substring (line-beginning-position) (line-end-position))))
-    (end-of-line)
-    (insert "\n" line)
-    (forward-char (- offset (length line)))))
-
-(keymap-global-set "C-," #'chamomile/duplicate-line)
+;; Built-in line duplication: preserve the column on the first new line.
+;; A numeric prefix argument controls how many copies C-, inserts.
+(use-package misc
+  :ensure nil
+  :bind ("C-," . duplicate-line)
+  :init
+  (setq duplicate-line-final-position 1))
 
 ;;;; Trailing whitespace
 

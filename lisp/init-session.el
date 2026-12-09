@@ -173,9 +173,7 @@ Do not kill unrelated buffers or discard their unsaved changes."
          ("C-c S d" . chamomile/session-delete)
          ("C-c S u" . chamomile/session-update-current))
   :init
-  (with-eval-after-load 'which-key
-  (which-key-add-key-based-replacements
-    "C-c S" "session"))
+  ;; Prefix descriptions are centralized in init-ui.el's Which-Key configuration.
   (setq desktop-path (list chamomile/session-dir)
         desktop-dirname chamomile/session-dir
         desktop-base-file-name "desktop.el"

@@ -67,7 +67,7 @@
 | `init-packages.el` | custom-file、包源、use-package、安装失败自动 refresh | `chamomile/package-install-with-refresh` |
 | `init-session.el` | 命名会话的手动保存、恢复与删除 | 内置 desktop，按需加载；`C-c S s/l/d`；数据在 `cache/sessions/` |
 | `init-ui.el` | 主题、字体、状态栏、滚动/行号、Dashboard | doom-themes + doom-modeline + dashboard |
-| `init-editor.el` | Saving, editing, Yasnippet, multiple cursors, whitespace, Elisp and document reading | `chamomile/prepare-snippets`; emureader; `chamomile/duplicate-line` |
+| `init-editor.el` | Saving, editing, Yasnippet, multiple cursors, whitespace, Elisp and document reading | `chamomile/prepare-snippets`; emureader; built-in `duplicate-line` on `C-,` |
 | `init-navigation.el` | Vertico/Consult, Git, windows, Eshell, projects and search | `chamomile/find-file-at-point` |
 | `init-dired.el` | Dired, Wdired, Material icons, external applications, ignored-entry dimming and Image Dired | Lazy loading; image data under `cache/image-dired/` |
 | `init-languages.el` | 各语言主模式、编译 F5/F6 | `chamomile/compile-context` 按语言预填构建命令 |
@@ -80,6 +80,7 @@
 - **字体**：默认 `LigaMonaco Nerd Font`（height 120），CJK 用 `Noto Sans CJK SC`；`chamomile/setup-fonts` 里有多行注释掉的备选（Maple Mono / Sarasa Term SC），用户常手动改这段。
 - **状态栏**：`doom-modeline`（height 28、图标开、minor-modes 开）。注意：init-navigation.el 里自定义的 `chamomile/git-line-stat`（+N -M 行数）挂在默认 mode-line，doom-modeline 会整体替换 mode-line，该统计可能不再显示。
 - **Dashboard**：`dashboard` 包，logo 用 `assets/Tomoyo.png`（height 250px），标题 "Welcome back，Chamomile"；依次显示 recents/projects/sessions/bookmarks 各 5 条，分别用 r/p/s/b 快速跳转。Sessions 按最近保存排序，点击或 RET 恢复文件和窗口布局。会话仅手动保存，不在启动时自动恢复，不保存未写入文件的编辑内容或运行中的终端/LSP 等进程。
+- **Dashboard projects**: `C-c p a` remembers the current project (or prompts outside one), `C-c p d` forgets a selected root after confirmation without deleting files, and `C-c p p` switches projects. These use `project.el` and `cache/projects.eld`; an existing Dashboard refreshes immediately. Dashboard's own DEL/Backspace also removes project entries. Only five roots are shown; these are directory records, not saved file/window sessions. Which-Key descriptions are centralized in `init-ui.el` for project/session/navigation/snippet/Org prefixes.
 - **LSP 语言服务器**（需在 PATH）：clangd、rust-analyzer、zls、typescript-language-server、lua-language-server、bash-language-server。打开对应文件时按 `chamomile/eglot-local-servers` 自动 `eglot-ensure`。
 - **C/C++**: `vendor/simpcc-mode.el` replaces CC Mode for C/C++ files (two-space indentation). `chamomile/simpcc-c-mode` is a thin Simple CC derivative for `.c` files, preserving the `c` LSP ID and `cc` single-file compiler; other C/C++ headers and sources use `simpcc-mode` with the `cpp` ID and `c++`. Both share clangd and retain save-time whitespace cleanup. Configure the mode in `init-languages.el` and its server in `init-lsp.el`.
 - **编译**：`F5` 编译（按语言预填）、`F6` 重编译。

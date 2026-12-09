@@ -115,6 +115,22 @@
   :init
   (setq which-key-idle-delay 0.5)
   :config
+  ;; Name custom prefix maps without changing their actual bindings.
+  (which-key-add-key-based-replacements
+    "C-c p" "Projects"
+    "C-c p a" "add-Projects"
+    "C-c p d" "delete-projects"
+    "C-c p p" "switch-projects"
+    "C-c S" "Session"
+    "C-c S s" "save-session"
+    "C-c S l" "restore-session"
+    "C-c S d" "delete-session"
+    "C-c S u" "update-current-session"
+    "C-c i" "Navigation"
+    "C-c i m" "locate-function-or-symbol"
+    "C-c &" "Coding-templates"
+    "C-c C-x" "Org tools"
+    "C-x p" "Projects / Org link")
   (which-key-mode 1))
 
 
@@ -185,6 +201,7 @@
           (format "GNU Emacs %s started in %s"
                   emacs-version
                   (emacs-init-time)))
+        dashboard-projects-backend 'project-el
         dashboard-items '((recents . 5)
                           (projects . 5)
                           (sessions . 5)

@@ -14,6 +14,7 @@
         dired-recursive-copies 'always
         dired-recursive-deletes 'top
         dired-isearch-filenames 'dwim
+        dired-kill-when-opening-new-dired-buffer t
         dired-auto-revert-buffer #'dired-directory-changed-p
         dired-do-revert-buffer t
         dired-create-destination-dirs 'ask)
