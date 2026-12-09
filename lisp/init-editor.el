@@ -51,12 +51,14 @@
 (electric-pair-mode 1)
 (delete-selection-mode 1)
 
+(setq electric-pair-delete-adjacent-pairs nil)
+
 ;; Rainbow Delimiters: color delimiters by nesting depth; load on entering a programming buffer.
 (use-package rainbow-delimiters
   :hook (prog-mode . rainbow-delimiters-mode))
 
 ;; Unbind M-/ manual text completion; Corfu in init-lsp.el provides automatic popups.
-(keymap-global-unset "M-/")
+;; (keymap-global-unset "M-/")
 
 ;;;; Multiple cursors and common editing commands
 

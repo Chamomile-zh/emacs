@@ -118,7 +118,26 @@
   (corfu-preselect 'prompt) ; don't auto select the first one
   (corfu-auto-delay 0.2)
   (corfu-auto-prefix 2)
-  (corfu-auto-trigger "."))
+  (corfu-auto-trigger ".")
+  :config
+  ;; literally return when select the prompt
+  (keymap-set corfu-map "RET"
+              `(menu-item "" nil :filter
+                          ,(lambda (&optional _)
+                             (and (>= corfu--index 0) #'corfu-insert)))))
+
+(use-package corfu-popupinfo
+  :ensure nil
+  :after corfu
+  :custom
+  (corfu-popupinfo-delay '(0.5 . 0.2))
+  :config
+  (corfu-popupinfo-mode 1))
+
+(use-package nerd-icons-corfu
+  :after corfu
+  :config
+  (add-to-list 'corfu-margin-formatters #'nerd-icons-corfu-formatter))
 
 (use-package cape
   :commands (cape-dabbrev cape-file cape-wrap-super)
