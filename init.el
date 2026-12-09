@@ -9,6 +9,7 @@
 (require 'init-ui)
 (require 'init-editor)
 (require 'init-navigation)
+(require 'init-dired)
 (require 'init-languages)
 (require 'init-lsp)
 (require 'init-org)

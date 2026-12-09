@@ -125,22 +125,6 @@
            (propertize (abbreviate-file-name (eshell/pwd)) 'face 'font-lock-keyword-face)
            (propertize " ❯ " 'face 'font-lock-constant-face)))))
 
-;;;; Directory browsing
-
-;; Dired: the built-in file manager; C-x d opens a directory, C-x C-j locates the current file.
-;; Show permissions, sizes, and times by default; press ( to toggle details.
-;; List directories first; use another Dired window's directory as the copy / move target.
-(use-package dired
-  :ensure nil
-  :init
-  (setq dired-dwim-target t
-        dired-listing-switches "-alh --group-directories-first"
-        dired-recursive-copies 'always
-        dired-recursive-deletes 'top)
-  :bind (:map dired-mode-map
-              ("b" . dired-up-directory) ; Go up a directory; retain the original ^ binding
-              ("C-c C-e" . wdired-change-to-wdired-mode))) ; Edit file names; C-c C-c commits changes
-
 ;;;; Projects, search, and navigation
 
 ;; Built-in project.el: recognize nearby language build files as well as VC markers such as Git.
@@ -274,15 +258,6 @@
 
 ;;;; Native browser (egfx-browser)
 
-;; EGFX Browser: install from the official archive; load on first key or command invocation.
-;; After installation, run M-x egfx-install-native once to download the prebuilt native module.
-;; Keep the browser profile and downloads under cache/.
-(use-package egfx-browser
-  :bind ("C-c b" . egfx-browser-open)
-  :init
-  (let ((egfx-cache-dir (expand-file-name "cache/egfx-browser/" user-emacs-directory)))
-    (setq egfx-browser-profile-directory (expand-file-name "profile/" egfx-cache-dir)
-          egfx-browser-download-directory (expand-file-name "downloads/" egfx-cache-dir))))
 
 
 (provide 'init-navigation)

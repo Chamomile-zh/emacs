@@ -60,6 +60,38 @@
 ;; Unbind M-/ manual text completion; Corfu in init-lsp.el provides automatic popups.
 ;; (keymap-global-unset "M-/")
 
+;;;; Snippet expansion
+
+(defun chamomile/enable-snippets ()
+  "Enable snippets for editing, including the matching Simple CC language."
+  (remove-hook 'post-self-insert-hook #'chamomile/enable-snippets t)
+  (yas-minor-mode 1)
+  ;; Activate snippet tables, not the legacy C/C++ major modes themselves.
+  (when (derived-mode-p 'simpcc-mode)
+    (yas-activate-extra-mode
+     (if (derived-mode-p 'chamomile/simpcc-c-mode) 'c-mode 'c++-mode))))
+
+(defun chamomile/prepare-snippets ()
+  "Enable snippets in files, deferring non-file buffers until their first edit."
+  (if buffer-file-name
+      (chamomile/enable-snippets)
+    (add-hook 'post-self-insert-hook #'chamomile/enable-snippets nil t)))
+
+;; TAB expands a matching trigger and otherwise falls back to normal indentation.
+;; Inside a template, TAB / S-TAB moves between editable fields.
+(use-package yasnippet
+  :commands (yas-minor-mode yas-expand yas-insert-snippet yas-new-snippet)
+  :hook ((prog-mode . chamomile/prepare-snippets)
+         (text-mode . chamomile/prepare-snippets))
+  :init
+  (setq yas-snippet-dirs (list (expand-file-name "snippets/" user-emacs-directory))
+        yas-prompt-functions '(yas-completing-prompt)
+        yas-verbosity 1))
+
+;; Load the community collection with the engine, not during startup.
+(use-package yasnippet-snippets
+  :after yasnippet)
+
 ;;;; Multiple cursors and common editing commands
 
 ;; Multiple Cursors: edit lines or matches simultaneously; load on the first key invocation.
@@ -101,8 +133,7 @@
   "Delete trailing whitespace when saving the current buffer."
   (add-hook 'before-save-hook #'delete-trailing-whitespace nil t))
 
-(dolist (hook '(c-mode-hook c++-mode-hook c-ts-mode-hook c++-ts-mode-hook
-                rust-mode-hook zig-mode-hook))
+(dolist (hook '(simpcc-mode-hook rust-mode-hook zig-mode-hook))
   (add-hook hook #'chamomile/auto-clean-whitespace-on-save))
 
 ;;;; Emacs Lisp editing

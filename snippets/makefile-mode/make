@@ -1,0 +1,11 @@
+# -*- mode: snippet -*-
+# name: Simple C Makefile
+# key: makec
+# expand-env: ((yas-indent-line 'fixed))
+# --
+CFLAGS = -Wall -Wextra -std=c11 -pedantic
+LIBS =
+
+${1:app}: ${2:main.c}
+	\$(CC) \$(CFLAGS) -o $1 $2 \$(LIBS)
+$0

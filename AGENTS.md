@@ -28,9 +28,10 @@
 ├── README.md            # 旧版说明（可能过时）
 ├── lisp/                # 配置模块 init-*.el（见 §5）
 ├── assets/              # 静态资源（如 Tomoyo.png，dashboard logo）
+├── snippets/            # Curated local Yasnippet templates, personal additions and usage notes
 ├── cache/               # 所有运行期生成文件（gitignored，见 §6）
 ├── elpa/                # package.el 安装的包（gitignored）
-└── vendor/              # 本地 vendor 的第三方单文件包（按需存在，需加入 load-path）
+└── vendor/              # Vendored packages, including simpcc-mode.el; loaded on demand
 ```
 
 `.gitignore` 覆盖：`/cache/`、`elpa/`、`eln-cache/`、`custom.el`、`*.elc`、`auto-save-list/`、若干历史文件。**新增生成物时必须同步进 .gitignore 或重定向到 cache/。**
@@ -45,7 +46,7 @@
    - 首帧外观（隐藏菜单/工具/滚动条、alpha 95%、适配平铺 WM）。
 2. **包激活**：加载 `cache/package-quickstart.el`。
 3. **init.el** 依次 `require`：
-   `init-packages` → `init-session` → `init-ui` → `init-editor` → `init-navigation` → `init-languages` → `init-lsp` → `init-org`
+   `init-packages` → `init-session` → `init-ui` → `init-editor` → `init-navigation` → `init-dired` → `init-languages` → `init-lsp` → `init-org`
 
 ## 4. 代码约定（务必遵守）
 
@@ -66,10 +67,11 @@
 | `init-packages.el` | custom-file、包源、use-package、安装失败自动 refresh | `chamomile/package-install-with-refresh` |
 | `init-session.el` | 命名会话的手动保存、恢复与删除 | 内置 desktop，按需加载；`C-c S s/l/d`；数据在 `cache/sessions/` |
 | `init-ui.el` | 主题、字体、状态栏、滚动/行号、Dashboard | doom-themes + doom-modeline + dashboard |
-| `init-editor.el` | 保存/备份、自动保存、基础编辑、多光标、行尾空白、Elisp、PDF/EPUB 阅读 | emureader；`chamomile/duplicate-line` |
-| `init-navigation.el` | ido+smex、magit+diff-hl、窗口管理、dired、project.el、搜索跳转 | `chamomile/git-line-stat`；`chamomile/find-file-at-point` |
+| `init-editor.el` | Saving, editing, Yasnippet, multiple cursors, whitespace, Elisp and document reading | `chamomile/prepare-snippets`; emureader; `chamomile/duplicate-line` |
+| `init-navigation.el` | Vertico/Consult, Git, windows, Eshell, projects and search | `chamomile/find-file-at-point` |
+| `init-dired.el` | Dired, Wdired, Material icons, external applications, ignored-entry dimming and Image Dired | Lazy loading; image data under `cache/image-dired/` |
 | `init-languages.el` | 各语言主模式、编译 F5/F6 | `chamomile/compile-context` 按语言预填构建命令 |
-| `init-lsp.el` | Eglot 服务器、Flymake、Corfu 补全 | `chamomile/eglot-local-servers` 按 PATH 自动连 |
+| `init-lsp.el` | Eglot, Flymake, Corfu and merged snippet completion | `chamomile/eglot-local-servers`; Cape merges Eglot/Elisp with Yasnippet |
 | `init-org.el` | Org 核心、org-modern 美化、agenda/capture/clock、cliplink | Org 默认目录与议程目录 `~/org/`；Capture 模板 p/K/t/d/m/w |
 
 ### 当前重点配置
@@ -79,7 +81,10 @@
 - **状态栏**：`doom-modeline`（height 28、图标开、minor-modes 开）。注意：init-navigation.el 里自定义的 `chamomile/git-line-stat`（+N -M 行数）挂在默认 mode-line，doom-modeline 会整体替换 mode-line，该统计可能不再显示。
 - **Dashboard**：`dashboard` 包，logo 用 `assets/Tomoyo.png`（height 250px），标题 "Welcome back，Chamomile"；依次显示 recents/projects/sessions/bookmarks 各 5 条，分别用 r/p/s/b 快速跳转。Sessions 按最近保存排序，点击或 RET 恢复文件和窗口布局。会话仅手动保存，不在启动时自动恢复，不保存未写入文件的编辑内容或运行中的终端/LSP 等进程。
 - **LSP 语言服务器**（需在 PATH）：clangd、rust-analyzer、zls、typescript-language-server、lua-language-server、bash-language-server。打开对应文件时按 `chamomile/eglot-local-servers` 自动 `eglot-ensure`。
+- **C/C++**: `vendor/simpcc-mode.el` replaces CC Mode for C/C++ files (two-space indentation). `chamomile/simpcc-c-mode` is a thin Simple CC derivative for `.c` files, preserving the `c` LSP ID and `cc` single-file compiler; other C/C++ headers and sources use `simpcc-mode` with the `cpp` ID and `c++`. Both share clangd and retain save-time whitespace cleanup. Configure the mode in `init-languages.el` and its server in `init-lsp.el`.
 - **编译**：`F5` 编译（按语言预填）、`F6` 重编译。
+- **Snippets**: `yasnippet` + `yasnippet-snippets` enable in programming/text file buffers; non-file buffers defer until the first edit. TAB expands matching triggers and otherwise indents; TAB / S-TAB navigates active fields. `C-c & C-s` chooses a template and `C-c & C-n` creates one. `snippets/` contains 41 curated local templates plus personal additions; see its README for triggers and migration notes (`block`, `nsb`, `makec`, `emacs-lisp-module`, `pomo`, `todo`, etc.). C/C++ templates live in the existing parent tables `cc-mode` and `c-lang-common` to avoid duplicate inherited triggers. Generated `.yas-compiled-snippets.el` files are ignored. Simple C activates the `c-mode` table, while C++ activates `c++-mode`, without switching major modes. `yasnippet-capf` merges with Eglot/Elisp completion through Cape, preserving server candidates and other CAPFs.
+- **Dired**: `b` goes up, `-` creates an empty file, `e` / `C-c C-e` enters Wdired (`C-c C-c` commits, `C-c C-k` aborts), `C-c C-o` opens marked local files via `xdg-open`, and `C-c C-t` shows image thumbnails. RET remains inside Emacs and deletion confirmations are preserved. Material SVG icons load only in local GUI buffers. Git ignored-entry dimming checks listed paths with NUL-delimited `git check-ignore`, skips remote directories, and replaces overlays on refresh.
 
 ## 6. cache/ 里的生成文件（全部 gitignored）
 
@@ -96,6 +101,7 @@ cache/
 ├── history                  # savehist
 ├── auto-save/  auto-save-list/   # 自动保存
 ├── eshell/                  # eshell 目录
+├── image-dired/             # Thumbnails, tags, gallery and temporary images
 ├── transient/               # transient 历史（history/levels/values.el）
 ├── sessions/<name>/desktop.el    # 命名会话：文件、位置、Frame 与窗口布局
 ├── eln-cache/               # native-comp 缓存
@@ -159,9 +165,20 @@ emacs --batch --eval '
 
 改完任何 elisp 后至少跑一遍 `check-parens`；动了包安装后重建 quickstart；改了 early-init/init 后建议重启全部 Emacs 实例验证无启动报错。
 
+Snippet integration tests (all 41 local expansions, trigger ambiguity, header guards, Make recipes, TAB fallback, language tables and merged CAPFs):
+```bash
+emacs -Q --batch -l tests/yasnippet-tests.el -f ert-run-tests-batch-and-exit
+```
+
+Dired integration tests (including Git, Wdired, SVG assets and real thumbnails):
+```bash
+emacs -Q --batch -l tests/dired-tests.el -f ert-run-tests-batch-and-exit
+```
+
 ## 10. 系统依赖（Arch Linux）
 
 - **emureader**（PDF/EPUB 阅读）：`sudo pacman -S libmupdf`（提供头文件/lib/pkg-config）；首次使用前 `M-x emureader-build` 编译原生模块。
 - **字体**：`LigaMonaco Nerd Font`（默认代码字体，含 Nerd 图标）、`Noto Sans CJK SC`（中文）。二者缺一会回退。
 - **LSP**：clangd / rust-analyzer / zls / typescript-language-server / lua-language-server / bash-language-server。
 - **构建工具**：cargo、zig、go、cmake、make、gcc（用于 F5/F6 编译和 emureader 构建）。
+- **Dired**: `xdg-utils` provides `xdg-open`; `imagemagick` provides thumbnail conversion (`convert`). Material icons use SVG support, not an additional icon font.

@@ -5,7 +5,7 @@
 ;; Connect supported local source files on demand for semantic completion, navigation, and diagnostics.
 ;; Check PATH when opening a file; do not start servers during Emacs startup.
 (defconst chamomile/eglot-local-servers
-  '(("clangd" c-mode c++-mode c-ts-mode c++-ts-mode)
+  '(("clangd" simpcc-mode)
     ("rust-analyzer" rust-mode rust-ts-mode)
     ("zls" zig-mode zig-ts-mode)
     ("typescript-language-server" js-mode js-ts-mode typescript-mode
@@ -20,10 +20,11 @@
              (not (file-remote-p buffer-file-name))
              (or (not (eq major-mode 'sh-mode))
                  (memq (bound-and-true-p sh-shell) '(sh bash dash ash))))
-    ;; TSX inherits typescript-mode-hook, so no separate connection hook is needed.
-    (let* ((mode (if (eq major-mode 'chamomile/typescript-tsx-mode)
-                     'typescript-mode
-                   major-mode))
+    ;; Derived TSX and Simple C modes inherit their parent's connection hook.
+    (let* ((mode (pcase major-mode
+                   ('chamomile/typescript-tsx-mode 'typescript-mode)
+                   ('chamomile/simpcc-c-mode 'simpcc-mode)
+                   (_ major-mode)))
            (entry (seq-find (lambda (entry) (memq mode (cdr entry)))
                             chamomile/eglot-local-servers)))
       (when (and entry (executable-find (car entry)))
@@ -39,6 +40,13 @@
     (dolist (mode (cdr entry))
       (add-hook (intern (format "%s-hook" mode)) #'chamomile/eglot-ensure-local)))
   :config
+  ;; Share clangd between Simple C and C++ buffers, retaining valid LSP IDs.
+  ;; Let clangd discover compile_commands.json rather than forcing a build directory.
+  (add-to-list 'eglot-server-programs
+               '(((chamomile/simpcc-c-mode :language-id "c")
+                  (simpcc-mode :language-id "cpp"))
+                 . ("clangd" "--clang-tidy" "--background-index"
+                    "--header-insertion=never")))
   ;; Share one server for TS, TSX, and JS in a project while preserving distinct language IDs.
   (add-to-list 'eglot-server-programs
                '(((chamomile/typescript-tsx-mode :language-id "typescriptreact")
@@ -55,13 +63,31 @@
 ;; M-x flymake-show-buffer-diagnostics shows all diagnostics; do not load Flymake here.
 (setq flymake-show-diagnostics-at-end-of-line 'short)
 
+;;;; Snippet completion
+
+(defun chamomile/snippet-capf ()
+  "Offer snippet candidates only when Yasnippet is enabled in this buffer."
+  (when (bound-and-true-p yas-minor-mode)
+    (yasnippet-capf)))
+
+(use-package yasnippet-capf
+  :commands yasnippet-capf
+  :init
+  ;; Keep a fallback for modes without a dedicated merged completion source.
+  (add-hook 'completion-at-point-functions #'chamomile/snippet-capf t))
+
+(defun chamomile/eglot-and-snippet-capf ()
+  "Merge semantic Eglot candidates and snippet triggers without losing either."
+  (cape-wrap-super #'eglot-completion-at-point #'chamomile/snippet-capf))
+
 ;;;; Corfu: automatic completion popups
 
 ;; Show automatic popups in Eglot-managed files and *scratch* without manual triggering.
 ;; Select with M-n / M-p or arrow keys, accept with RET, and dismiss with C-g.
 (defun chamomile/elisp-and-buffer-capf ()
-  "Merge Elisp symbol candidates with words found by Cape Dabbrev."
-  (cape-wrap-super #'elisp-completion-at-point #'cape-dabbrev))
+  "Merge Elisp symbols, buffer words, and snippet triggers."
+  (cape-wrap-super #'elisp-completion-at-point #'cape-dabbrev
+                   #'chamomile/snippet-capf))
 
 (defun chamomile/corfu-start-in-scratch ()
   "Enable automatic Elisp and buffer-word completion on the first scratch edit."
@@ -84,8 +110,22 @@
   "Enable automatic completion while Eglot manages the buffer."
   (if (eglot-managed-p)
       (progn
-        (setq-local corfu-auto t)
+        (setq-local corfu-auto t
+                    completion-at-point-functions
+                    (mapcar (lambda (capf)
+                              (if (eq capf #'eglot-completion-at-point)
+                                  #'chamomile/eglot-and-snippet-capf
+                                capf))
+                            completion-at-point-functions))
         (corfu-mode 1))
+    ;; Eglot normally restores this variable itself; also handle manual hook runs.
+    (when (memq #'chamomile/eglot-and-snippet-capf completion-at-point-functions)
+      (setq-local completion-at-point-functions
+                  (mapcar (lambda (capf)
+                            (if (eq capf #'chamomile/eglot-and-snippet-capf)
+                                #'eglot-completion-at-point
+                              capf))
+                          completion-at-point-functions)))
     (when (bound-and-true-p corfu-mode)
       (corfu-mode -1))))
 
@@ -94,7 +134,13 @@
   "Enable automatic Corfu completion in Emacs Lisp file buffers."
   ;; Scratch inherits this hook but must use its own first-edit setup instead.
   (unless (derived-mode-p 'lisp-interaction-mode)
-    (setq-local corfu-auto t)
+    (setq-local corfu-auto t
+                completion-at-point-functions
+                (mapcar (lambda (capf)
+                          (if (eq capf #'elisp-completion-at-point)
+                              #'chamomile/elisp-and-buffer-capf
+                            capf))
+                        completion-at-point-functions))
     (corfu-mode 1)))
 
 ;; Enable Corfu completion in Eshell.

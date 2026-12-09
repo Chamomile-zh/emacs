@@ -1,0 +1,12 @@
+# -*- mode: snippet -*-
+# name: Chamomile configuration module
+# key: emacs-lisp-module
+# --
+;;; ${1:`(file-name-base (or buffer-file-name "init-example.el"))`}.el --- ${2:Configuration module} -*- lexical-binding: t; -*-
+
+;;;; ${3:Configuration}
+
+$0
+
+(provide '$1)
+;;; $1.el ends here

@@ -1,0 +1,9 @@
+# -*- mode: snippet -*-
+# name: snippet snippet
+# key: snip
+# --
+# -*- mode: snippet -*-
+# name: ${1:Description}
+# key: ${2:`(if buffer-file-name (file-name-base buffer-file-name) "trigger")`}
+# --
+$0

@@ -51,15 +51,25 @@
   :init
   (setq python-indent-offset 4))
 
-;; C/C++: preserve major-mode syntax and project integration with four-space indentation.
-(defun chamomile/c-indent-four-spaces ()
-  "Use a four-column indentation step in a CC Mode buffer."
-  (setq-local c-basic-offset 4))
-
-(setq-default c-basic-offset 4)
-(add-hook 'c-mode-hook #'chamomile/c-indent-four-spaces)
-(add-hook 'c++-mode-hook #'chamomile/c-indent-four-spaces)
-(setq c-ts-indent-offset 4)
+;; Simple CC: use the vendored mode instead of CC Mode for C/C++ files.
+;; A thin C variant preserves the LSP language ID and single-file compiler choice.
+(use-package simpcc-mode
+  :ensure nil
+  :load-path (lambda () (expand-file-name "vendor" user-emacs-directory))
+  :commands simpcc-mode
+  :mode (("\\.c\\'" . chamomile/simpcc-c-mode)
+         ("\\.\\(?:h\\|C\\|H\\|cc\\|hh\\|cpp\\|hpp\\|cxx\\|hxx\\|c\\+\\+\\|h\\+\\+\\|cppm\\|ixx\\|rc\\)\\'" . simpcc-mode))
+  :init
+  (define-derived-mode chamomile/simpcc-c-mode simpcc-mode "Simple C"
+    "Edit C files with Simple CC and a distinct LSP language ID.")
+  (setq simpcc-indent-width 2)
+  :config
+  ;; Match the extra type highlighting in the source configuration.
+  (dolist (type '("f16" "f32" "f64" "f128" "i8" "i16" "i32" "i64"
+                  "u8" "u16" "u32" "u64" "char8" "char16" "char32"))
+    (add-to-list 'simpcc-types type t))
+  (setq simpcc-font-lock-keywords
+        (eval (car (get 'simpcc-font-lock-keywords 'standard-value)) t)))
 
 ;;;; Compilation and output
 
@@ -89,7 +99,7 @@
         (if-let* ((root (locate-dominating-file directory "go.mod")))
             (cons root "go build ./...")
           (cons directory (concat "go build -o /dev/null " file))))
-       ((derived-mode-p 'c-mode 'c++-mode 'c-ts-mode 'c++-ts-mode)
+       ((derived-mode-p 'simpcc-mode)
         (if-let* ((root (locate-dominating-file
                          directory
                          (lambda (dir)
@@ -103,7 +113,7 @@
              ((chamomile/makefile-present-p root) (cons root "make"))
              (t (cons root "cmake --build build")))
           (cons directory
-                (concat (if (derived-mode-p 'c++-mode 'c++-ts-mode) "c++" "cc")
+                (concat (if (derived-mode-p 'chamomile/simpcc-c-mode) "cc" "c++")
                         " -fsyntax-only " file))))))))
 
 (defvar-local chamomile/compile-default-initialized nil

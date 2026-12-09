@@ -1,0 +1,7 @@
+# -*- mode: snippet -*-
+# name: for (...: ...) { ... }
+# key: fore
+# --
+for (${1:auto& item} : ${2:container}) {
+$0
+}
