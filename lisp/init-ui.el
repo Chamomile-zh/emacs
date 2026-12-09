@@ -130,7 +130,47 @@
 
 ;;;; Startup dashboard
 
-;; Dashboard: show a startup page with a logo, recent files, projects, and bookmarks.
+(defun chamomile/dashboard-jump-to-section (heading)
+  "Move to the first line below the dashboard section HEADING."
+  (goto-char (point-min))
+  (unless (search-forward heading nil t)
+    (user-error "Dashboard section not found: %s" heading))
+  (forward-line 1)
+  (back-to-indentation))
+
+(defun chamomile/dashboard-jump-to-sessions ()
+  "Jump to the dashboard Sessions section, even when it is empty."
+  (interactive)
+  (chamomile/dashboard-jump-to-section "Sessions:"))
+
+(defun chamomile/dashboard-jump-to-bookmarks ()
+  "Jump to the dashboard Bookmarks section, even when it is empty."
+  (interactive)
+  (chamomile/dashboard-jump-to-section "Bookmarks:"))
+
+(defun chamomile/dashboard-insert-sessions (list-size)
+  "Insert up to LIST-SIZE named sessions as one-click restore buttons."
+  (dashboard-insert-heading "Sessions:"
+                            (when dashboard-show-shortcuts
+                              (dashboard-get-shortcut 'sessions)))
+  (let ((sessions (dashboard-subseq (chamomile/session-list) list-size)))
+    (if sessions
+        (dolist (name sessions)
+          (let ((session name))
+            (insert "\n    ")
+            (widget-create 'item
+                           :tag session
+                           :session-name session
+                           :action (lambda (&rest _) (chamomile/session-load session))
+                           :button-face 'dashboard-items-face
+                           :mouse-face 'highlight
+                           :button-prefix ""
+                           :button-suffix ""
+                           :format "%[%t%]")))
+      (insert (propertize "\n    No saved sessions. Use C-c S s to save."
+                          'face 'dashboard-no-items-face)))))
+
+;; Dashboard: show a startup page with a logo, sessions, recent files, projects, and bookmarks.
 ;; Omit agenda items to avoid loading Org and org-agenda at startup.
 (use-package dashboard
   :config
@@ -139,10 +179,22 @@
         dashboard-center-content t
         dashboard-image-banner-max-height 250
         dashboard-banner-logo-title "Welcome back，Chamomile"
-        dashboard-footer-messages '("就算是开玩笑也请不要这样说")
+        dashboard-footer-messages '("就算是开玩笑也请不要这么说")
+        dashboard-init-info
+        (lambda ()
+          (format "GNU Emacs %s started in %s"
+                  emacs-version
+                  (emacs-init-time)))
         dashboard-items '((recents . 5)
                           (projects . 5)
+                          (sessions . 5)
                           (bookmarks . 5)))
+  (setf (alist-get 'sessions dashboard-item-shortcuts) "s"
+        (alist-get 'bookmarks dashboard-item-shortcuts) "b")
+  ;; Search headings because Dashboard's built-in section index skips custom sections.
+  (keymap-set dashboard-mode-map "s" #'chamomile/dashboard-jump-to-sessions)
+  (keymap-set dashboard-mode-map "b" #'chamomile/dashboard-jump-to-bookmarks)
+  (add-to-list 'dashboard-item-generators '(sessions . chamomile/dashboard-insert-sessions))
   ;; Show the dashboard at startup instead of *scratch*.
   (dashboard-setup-startup-hook))
 

@@ -59,10 +59,18 @@
 
 ;; Show automatic popups in Eglot-managed files and *scratch* without manual triggering.
 ;; Select with M-n / M-p or arrow keys, accept with RET, and dismiss with C-g.
+(defun chamomile/elisp-and-buffer-capf ()
+  "Merge Elisp symbol candidates with words found by Cape Dabbrev."
+  (cape-wrap-super #'elisp-completion-at-point #'cape-dabbrev))
+
 (defun chamomile/corfu-start-in-scratch ()
-  "Enable automatic Elisp completion on the first edit in *scratch*."
+  "Enable automatic Elisp and buffer-word completion on the first scratch edit."
   (remove-hook 'post-self-insert-hook #'chamomile/corfu-start-in-scratch t)
-  (setq-local corfu-auto t)
+  ;; Elisp completion is exclusive by default; merge words rather than append a fallback.
+  ;; Keep file completion separate because it uses different completion boundaries.
+  (setq-local corfu-auto t
+              completion-at-point-functions
+              '(cape-file chamomile/elisp-and-buffer-capf t))
   (corfu-mode 1))
 
 (defun chamomile/prepare-scratch-completion ()
@@ -83,9 +91,11 @@
 
 ;; Enable automatic Corfu completion when editing .el configuration files.
 (defun chamomile/corfu-for-elisp ()
-  "Enable automatic Corfu completion in Emacs Lisp buffers."
-  (setq-local corfu-auto t)
-  (corfu-mode 1))
+  "Enable automatic Corfu completion in Emacs Lisp file buffers."
+  ;; Scratch inherits this hook but must use its own first-edit setup instead.
+  (unless (derived-mode-p 'lisp-interaction-mode)
+    (setq-local corfu-auto t)
+    (corfu-mode 1)))
 
 ;; Enable Corfu completion in Eshell.
 (defun chamomile/corfu-for-eshell ()
@@ -95,6 +105,7 @@
               corfu-quit-no-match t)    ; Dismiss when no candidates match
   (corfu-mode 1))
 
+
 (use-package corfu
   :commands corfu-mode
 :hook ((eglot-managed-mode . chamomile/corfu-for-eglot)
@@ -102,10 +113,18 @@
        (emacs-lisp-mode . chamomile/corfu-for-elisp)
          (eshell-mode . chamomile/corfu-for-eshell))
   :custom
+  ;; Preserve default corfu-continue-commands so repeated C-n/C-p keeps the popup open.
   ;; Request candidates immediately after typing, without an extra delay; a dot also triggers member completion.
-  (corfu-auto-delay 0.0)
+  (corfu-preselect 'prompt) ; don't auto select the first one
+  (corfu-auto-delay 0.2)
   (corfu-auto-prefix 2)
   (corfu-auto-trigger "."))
+
+(use-package cape
+  :commands (cape-dabbrev cape-file cape-wrap-super)
+  :init
+  (add-hook 'completion-at-point-functions #'cape-dabbrev)
+  (add-hook 'completion-at-point-functions #'cape-file))
 
 (provide 'init-lsp)
 ;;; init-lsp.el ends here

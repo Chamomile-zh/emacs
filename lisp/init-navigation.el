@@ -43,11 +43,46 @@
   :init
   (setq aw-keys '(?a ?s ?d ?f ?g ?h ?j ?k ?l)
         aw-scope 'frame
-        aw-background t)
+        aw-background t
+        ;; Always prompt for a dispatch key even with 2 windows so M-o t/w/X work.
+        aw-dispatch-always t)
   :config
+  (defun chamomile/toggle-window-split ()
+    "Toggle between horizontal and vertical split with two windows."
+    (interactive)
+    (if (= (count-windows) 2)
+        (let* ((this-win-buffer (window-buffer))
+               (next-win-buffer (window-buffer (next-window)))
+               (this-win-edges (window-edges (selected-window)))
+               (next-win-edges (window-edges (next-window)))
+               (this-win-2nd (not (and (<= (car this-win-edges)
+                                           (car next-win-edges))
+                                       (<= (cadr this-win-edges)
+                                           (cadr next-win-edges)))))
+               (splitter
+                (if (= (car this-win-edges)
+                       (car next-win-edges))
+                    #'split-window-horizontally
+                  #'split-window-vertically)))
+          (delete-other-windows)
+          (let ((first-win (selected-window)))
+            (funcall splitter)
+            (when this-win-2nd (other-window 1))
+            (set-window-buffer (selected-window) this-win-buffer)
+            (set-window-buffer (next-window) next-win-buffer)
+            (select-window first-win)
+            (when this-win-2nd (other-window 1))))
+      (message "Window split toggle only works with exactly 2 windows")))
+
   ;; X + window letter: kill its buffer and close the window; keep this in :config for lazy loading.
   (add-to-list 'aw-dispatch-alist
                '(?X chamomile/aw-kill-buffer-and-window "Kill Buffer and Window"))
+  ;; t: toggle horizontal/vertical split immediately (no description = no window prompt).
+  (add-to-list 'aw-dispatch-alist
+               '(?t chamomile/toggle-window-split))
+  ;; w: swap two windows immediately (use built-in m + letter to swap among 3+ windows).
+  (add-to-list 'aw-dispatch-alist
+               '(?w window-swap-states))
   :custom-face
   (aw-leading-char-face ((t (:foreground "#dc322f" :height 3.0 :weight bold)))))
 

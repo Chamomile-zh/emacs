@@ -115,13 +115,35 @@
 ;; Opening PDF/EPUB/MOBI/CBZ files with find-file automatically uses emureader-mode.
 ;; Requires libmupdf (Arch: sudo pacman -S libmupdf); run M-x emureader-build
 ;; once before first use to compile the native dynamic module.
+;; EMuReader 0.4.0 exposes MuPDF's UTF-8 outline titles as unibyte strings.
+;; Decode the data before either outline buttons or Imenu entries are created.
+(defun chamomile/emureader-decode-outline-titles (outline)
+  "Decode unibyte UTF-8 titles in OUTLINE in place and return OUTLINE."
+  (dolist (entry outline)
+    (let ((title (plist-get entry :title)))
+      ;; Leave Unicode strings intact, including titles from a fixed native module.
+      (when (and (stringp title) (not (multibyte-string-p title)))
+        (setf (plist-get entry :title) (decode-coding-string title 'utf-8))))
+    (chamomile/emureader-decode-outline-titles (plist-get entry :children)))
+  outline)
+
+(defun chamomile/emureader-decode-current-outline (&rest _)
+  "Normalize outline titles after the native module loads a document."
+  (when (boundp 'emureader-current-doc-outline)
+    (chamomile/emureader-decode-outline-titles emureader-current-doc-outline)))
+
 (use-package emureader
   :defer t
   :config
   ;; Invert document colors for dark themes; toggle individual documents with
   ;; M-x emureader-dark-mode.
   ;; Version 0.4.0 provides only buffer-local emureader-dark-mode, not a global mode.
-  (add-hook 'emureader-mode-hook #'emureader-dark-mode))
+ ;; (add-hook 'emureader-mode-hook #'emureader-dark-mode)
+  ;; Remove the previous whole-buffer workaround when reloading this configuration.
+  (advice-remove 'emureader-outline-show 'my/emureader-decode-outline-utf8)
+  (with-eval-after-load 'emureader-dyn
+    (advice-add 'emureader-dyn--load-doc :after
+                #'chamomile/emureader-decode-current-outline)))
 
 (provide 'init-editor)
 ;;; init-editor.el ends here

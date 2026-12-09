@@ -2,7 +2,7 @@
 
 ;;;; Org core and shared agenda directory
 
-(defvar chamomile/org-agenda-dir (expand-file-name "~/Documents/Agenda/")
+(defvar chamomile/org-agenda-dir (expand-file-name "~/org/")
   "Directory for Org agenda and captured tasks.")
 
 (defun chamomile/org-ensure-agenda-directory ()
@@ -15,7 +15,9 @@
   :ensure nil
   :defer t
   :init
-  (setq org-export-backends '(md)
+  (setq org-directory chamomile/org-agenda-dir
+        org-default-notes-file (expand-file-name "tasks.org" chamomile/org-agenda-dir)
+        org-export-backends '(md)
         org-log-done 'time
         org-startup-indented t)
   :config
@@ -124,19 +126,36 @@
           ("p" "Personal" ((agenda "" ((org-agenda-tag-filter-preset (list "+personal"))))))
           ("w" "Work" ((agenda "" ((org-agenda-tag-filter-preset (list "+work")))))))))
 
-;; Org Capture: C-c c opens task capture; save tasks to Tasks.org in the agenda directory.
+;; Org Capture: C-c c opens templates rooted in the shared Org directory.
 (use-package org-capture
   :ensure nil
   :bind ("C-c c" . org-capture)
+  :init
+  ;; Do not create a bookmark for the last captured entry.
+  (setq org-capture-bookmark nil)
   :config
   (chamomile/org-ensure-agenda-directory)
-  (let ((tasks-file (expand-file-name "Tasks.org" chamomile/org-agenda-dir)))
-    ;; p captures ordinary tasks; uppercase K loads org-cliplink only when expanding the template.
+  (let ((tasks-file (expand-file-name "tasks.org" chamomile/org-agenda-dir))
+        (diary-file (expand-file-name "diary.org" chamomile/org-agenda-dir))
+        (meetings-file (expand-file-name "meetings.org" chamomile/org-agenda-dir))
+        (work-file (expand-file-name "work.org" chamomile/org-agenda-dir)))
+    ;; Keep all templates in one list; repeated setq forms would replace earlier entries.
+    ;; p and K retain the original quick-capture workflows; t prompts for a date.
     (setq org-capture-templates
           `(("p" "Capture task" entry (file ,tasks-file)
              "* TODO %?\n  SCHEDULED: %t\n")
             ("K" "Cliplink capture task" entry (file ,tasks-file)
-             "* TODO %(org-cliplink-capture) \n  SCHEDULED: %t\n" :empty-lines 1)))))
+             "* TODO %(org-cliplink-capture) \n  SCHEDULED: %t\n" :empty-lines 1)
+            ("t" "待办事项" entry (file+headline ,tasks-file "收件箱")
+             "* TODO %?\n  SCHEDULED: %^t\n  %a")
+            ("d" "日记条目" entry (file+olp+datetree ,diary-file)
+             "* %?\n  创建于 %U\n\n  %i")
+            ;; Keep nested heading stars at column zero so Org recognizes the hierarchy.
+            ("m" "会议记录" entry (file+headline ,meetings-file "会议")
+             "* 会议: %^{会议主题}\n  %T\n  参与者: %^{参与者}\n\n** 议程\n%?\n\n** 行动项\n- [ ] ")
+            ;; Keep the work tag and prompt for additional tags directly on the heading.
+            ("w" "工作任务" entry (file+headline ,work-file "任务")
+             "* TODO %^{任务描述} :work:%^g\n  :PROPERTIES:\n  :CATEGORY: work\n  :Effort: %^{工作量|0:30|1:00|2:00|4:00}\n  :END:\n  %a")))))
 
 ;; Org Clock: C-c C-x j jumps to the task currently being clocked.
 (use-package org-clock
