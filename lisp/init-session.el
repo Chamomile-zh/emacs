@@ -168,12 +168,12 @@ Do not kill unrelated buffers or discard their unsaved changes."
 (use-package desktop
   :ensure nil
   :commands (desktop-save desktop-read)
-  :bind (("C-c S s" . chamomile/session-save)
-         ("C-c S l" . chamomile/session-load)
-         ("C-c S d" . chamomile/session-delete)
-         ("C-c S u" . chamomile/session-update-current))
+  :bind (("C-c s s" . chamomile/session-save)
+         ("C-c s l" . chamomile/session-load)
+         ("C-c s u" . chamomile/session-update-current)
+         ("C-c s d" . chamomile/session-delete))
   :init
-  ;; Prefix descriptions are centralized in init-ui.el's Which-Key configuration.
+  ;; Which-Key prefix labels are centralized in init-ui.el.
   (setq desktop-path (list chamomile/session-dir)
         desktop-dirname chamomile/session-dir
         desktop-base-file-name "desktop.el"

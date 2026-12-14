@@ -57,10 +57,7 @@
 (use-package rainbow-delimiters
   :hook (prog-mode . rainbow-delimiters-mode))
 
-;; Unbind M-/ manual text completion; Corfu in init-lsp.el provides automatic popups.
-;; (keymap-global-unset "M-/")
-
-;;;; Snippet expansion
+;;;; Snippets (Yasnippet)
 
 (defun chamomile/enable-snippets ()
   "Enable snippets for editing, including the matching Simple CC language."
@@ -79,8 +76,11 @@
 
 ;; TAB expands a matching trigger and otherwise falls back to normal indentation.
 ;; Inside a template, TAB / S-TAB moves between editable fields.
+;; Mnemonic shortcuts live under C-c c s/n alongside Yasnippet's built-in C-c & prefix.
 (use-package yasnippet
   :commands (yas-minor-mode yas-expand yas-insert-snippet yas-new-snippet)
+  :bind (("C-c c s" . yas-insert-snippet)
+         ("C-c c n" . yas-new-snippet))
   :hook ((prog-mode . chamomile/prepare-snippets)
          (text-mode . chamomile/prepare-snippets))
   :init
@@ -92,18 +92,23 @@
 (use-package yasnippet-snippets
   :after yasnippet)
 
-;;;; Multiple cursors and common editing commands
+;;;; Multiple cursors and line duplication
 
-;; Multiple Cursors: edit lines or matches simultaneously; load on the first key invocation.
-;; Keep skip/unmark inside mc/keymap so C-c C-s and C-c C-d do not conflict with Org or other major modes.
+;; Multiple Cursors: edit lines or matches simultaneously; load on first invocation.
+;; Provide both direct muscle-memory bindings and a mnemonic C-c m prefix.
+;; Keep skip/unmark inside mc/keymap so C-c C-s and C-c C-d never clash with major modes.
 (use-package multiple-cursors
-  :bind (("C-S-c C-S-c" . mc/edit-lines)           ; Add a cursor to each selected line
-         ("C->" . mc/mark-next-like-this)           ; Select the next match
-         ("C-<" . mc/mark-previous-like-this)       ; Select the previous match
-         ("C-c C-<" . mc/mark-all-like-this)        ; Select all matches in the buffer
+  :bind (("C-S-c C-S-c" . mc/edit-lines)
+         ("C->"         . mc/mark-next-like-this)
+         ("C-<"         . mc/mark-previous-like-this)
+         ("C-c C-<"     . mc/mark-all-like-this)
+         ("C-c m l"     . mc/edit-lines)
+         ("C-c m a"     . mc/mark-all-like-this)
+         ("C-c m n"     . mc/mark-next-like-this)
+         ("C-c m p"     . mc/mark-previous-like-this)
          :map mc/keymap
-         ("C-c C-s" . mc/skip-to-next-like-this)    ; Skip the current match and select the next
-         ("C-c C-d" . mc/unmark-next-like-this)))  ; Remove the last cursor added at a following match
+         ("C-c C-s"     . mc/skip-to-next-like-this)
+         ("C-c C-d"     . mc/unmark-next-like-this)))
 
 ;; Built-in line duplication: preserve the column on the first new line.
 ;; A numeric prefix argument controls how many copies C-, inserts.
@@ -115,9 +120,9 @@
 
 ;;;; Trailing whitespace
 
-;; Highlight trailing whitespace only in editing buffers; C-c w removes it, and selected languages clean on save.
+;; Highlight trailing whitespace only in editing buffers; C-c c w cleans manually.
 (setq-default show-trailing-whitespace nil)
-(keymap-global-set "C-c w" #'delete-trailing-whitespace)
+(keymap-global-set "C-c c w" #'delete-trailing-whitespace)
 
 (defun chamomile/show-trailing-whitespace ()
   "Show trailing whitespace in the current editing buffer."

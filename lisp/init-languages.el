@@ -147,9 +147,12 @@
   (interactive)
   (chamomile/run-compile-command #'recompile))
 
+;; Scroll compilation output to the first error; bind both direct function keys and C-c c c/r.
 (setq compilation-scroll-output 'first-error)
-(keymap-global-set "<f5>" #'chamomile/compile)   ; Prompt and run a command prefilled for the project
-(keymap-global-set "<f6>" #'chamomile/recompile) ; Re-run the current buffer's compilation command
+(keymap-global-set "<f5>"    #'chamomile/compile)
+(keymap-global-set "<f6>"    #'chamomile/recompile)
+(keymap-global-set "C-c c c" #'chamomile/compile)
+(keymap-global-set "C-c c r" #'chamomile/recompile)
 
 ;; Display *compilation* in a bottom side window using 30% of the frame height.
 (add-to-list 'display-buffer-alist

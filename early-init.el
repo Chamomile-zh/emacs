@@ -109,7 +109,9 @@
 
 (setq load-path-filter-function #'chamomile/lpf)
 
-;; Set cache paths before package activation and native compilation can use them.
+;;;; Package quickstart and native compilation
+
+;; Redirect package quickstart and native-comp outputs into cache/ before activation.
 (setq package-quickstart t
       package-quickstart-file (expand-file-name "package-quickstart.el" chamomile/cache-dir))
 (when (and (fboundp 'startup-redirect-eln-cache) (native-comp-available-p))

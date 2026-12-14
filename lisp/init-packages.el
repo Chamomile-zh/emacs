@@ -24,7 +24,7 @@
   "Non-nil once package archive indexes have been refreshed in this session.")
 
 (defun chamomile/package-install-with-refresh (install &rest args)
-  "Call INSTALL with ARGS, refreshing package indexes at most once per session on failure."
+  "Call INSTALL with ARGS, refreshing indexes once per session on failure."
   (condition-case err
       (apply install args)
     (error

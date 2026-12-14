@@ -1,5 +1,4 @@
-;;; init-ui.el --- Theme, fonts and display defaults -*- lexical-binding: t; -*-
-;;; Commentary:
+;;; init-ui.el --- Theme, fonts, mode line, key hints, and dashboard -*- lexical-binding: t; -*-
 
 ;;;; Theme
 
@@ -106,42 +105,78 @@
   (with-eval-after-load 'magit
     (add-hook 'magit-post-refresh-hook #'chamomile/update-git-line-stat-after-magit)))
 
-;;;; Key hints
+;;;; Key hints (Which-Key)
 
-;; Built-in Which-Key: list available continuations after a 0.5-second pause on a prefix key.
-;; Load and enable after one idle second to keep it off the startup path.
+;; Built-in Which-Key: show available continuations after a 0.5s pause on any prefix.
+;; Defer by one idle second to keep initialization off the startup path.
+;; Prefix labels start with "+" so groups stand out from direct commands.
 (use-package which-key
   :ensure nil
   :defer 1
   :init
   (setq which-key-idle-delay 0.5)
   :config
-  ;; Name custom prefix maps without changing their actual bindings.
   (which-key-add-key-based-replacements
-    "C-c p" "Projects"
-    "C-c p a" "add-project"
-    "C-c p d" "delete-project"
-    "C-c p p" "switch-project"
-    "C-c S" "Session"
-    "C-c S s" "save-session"
-    "C-c S l" "restore-session"
-    "C-c S d" "delete-session"
-    "C-c S u" "update-current-session"
-    "C-c i" "Navigation"
-    "C-c i m" "locate-function-or-symbol"
-    "C-c &" "Snippets"
-    "C-c e" "toggle-eshell"
-    "C-c d" "buffer-diagnostics"
-    "C-c D" "project-diagnostics"
-    "C-c f" "format-buffer"
-    "C-c s" "rgrep-search"
-    "C-c o" "open-file-at-point"
-    "C-c w" "delete-trailing-whitespace"
-    "C-c C-x" "Org tools"
-    "C-x p" "Projects / Org link")
+    ;; Code: LSP formatting, diagnostics, build, whitespace, and snippets.
+    "C-c c"   "+Code"
+    "C-c c f" "format buffer"
+    "C-c c d" "buffer diagnostics"
+    "C-c c D" "project diagnostics"
+    "C-c c c" "compile"
+    "C-c c r" "recompile"
+    "C-c c w" "clean trailing whitespace"
+    "C-c c s" "insert snippet"
+    "C-c c n" "new snippet"
+    ;; Eshell: quick bottom drawer toggle.
+    "C-c e"   "toggle eshell"
+    ;; Find: open paths/headers, jump to symbols, and search text or files.
+    "C-c f"   "+Find"
+    "C-c f o" "open file/header at point"
+    "C-c f i" "imenu symbols"
+    "C-c f l" "search lines in buffer"
+    "C-c f r" "ripgrep in project"
+    "C-c f g" "rgrep selection"
+    "C-c f f" "find files"
+    ;; Multi-cursor: mnemonic access alongside C-> / C-< direct triggers.
+    "C-c m"   "+Multi-cursor"
+    "C-c m l" "edit lines"
+    "C-c m a" "mark all matches"
+    "C-c m n" "mark next match"
+    "C-c m p" "mark previous match"
+    ;; Org: agenda, capture, clocking, clipboard links, and heading helpers.
+    "C-c o"   "+Org"
+    "C-c o a" "agenda"
+    "C-c o c" "capture"
+    "C-c o j" "jump to active clock"
+    "C-c o l" "insert clipboard link"
+    "C-c o t" "insert clipboard task"
+    "C-c o h" "copy heading title"
+    ;; Project: manage known project roots for project.el and Dashboard.
+    "C-c p"   "+Project"
+    "C-c p p" "switch project"
+    "C-c p a" "add project"
+    "C-c p d" "forget project"
+    ;; Session: manual named desktop snapshots.
+    "C-c s"   "+Session"
+    "C-c s s" "save session"
+    "C-c s l" "load session"
+    "C-c s u" "update current session"
+    "C-c s d" "delete session"
+    ;; Built-in and secondary prefixes.
+    "C-c &"   "+Snippets (default)"
+    "C-x p"   "+Project (built-in)"
+    "M-g"     "+Goto"
+    "M-g g"   "goto line"
+    "M-g M-g" "goto line"
+    "M-g i"   "imenu symbols"
+    "M-g m"   "jump to mark"
+    "M-g o"   "outline heading"
+    "M-s"     "+Search"
+    "M-s l"   "search lines"
+    "M-s r"   "ripgrep"
+    "M-s g"   "grep"
+    "M-s d"   "find files")
   (which-key-mode 1))
-
-
 
 ;;;; Scrolling and line numbers
 
@@ -192,7 +227,7 @@
                            :button-prefix ""
                            :button-suffix ""
                            :format "%[%t%]")))
-      (insert (propertize "\n    No saved sessions. Use C-c S s to save."
+      (insert (propertize "\n    No saved sessions. Use C-c s s to save."
                           'face 'dashboard-no-items-face)))))
 
 ;; Dashboard: show a startup page with a logo, sessions, recent files, projects, and bookmarks.

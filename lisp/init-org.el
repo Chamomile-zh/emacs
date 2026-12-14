@@ -89,7 +89,7 @@
     (org-entry-put (point) name (number-to-string (1+ count))))
   nil)
 
-;; C-x p w: copy the current Org heading as plain text without TODO keywords or tags.
+;; C-c o h: copy the current Org heading as plain text without TODO keywords or tags.
 (defun chamomile/org-get-heading-name ()
   "Return the current Org heading without TODO keywords or tags."
   (require 'org)
@@ -100,16 +100,16 @@
   (interactive)
   (when-let* ((name (chamomile/org-get-heading-name)))
     (kill-new name)
-    (message "Kill \"%s\"" name)))
+    (message "Copied heading: \"%s\"" name)))
 
-(keymap-global-set "C-x p w" #'chamomile/org-kill-heading-name-save)
+(keymap-global-set "C-c o h" #'chamomile/org-kill-heading-name-save)
 
 ;;;; Agenda, capture, and clocking
 
-;; Org Agenda: C-x a opens the agenda menu; create the agenda directory on first use.
+;; Org Agenda: C-c o a opens the agenda dispatcher; create the agenda directory on first use.
 (use-package org-agenda
   :ensure nil
-  :bind ("C-x a" . org-agenda)
+  :bind ("C-c o a" . org-agenda)
   :config
   (chamomile/org-ensure-agenda-directory)
   ;; In the agenda dispatcher, u / p / w opens unscheduled, personal, or work views.
@@ -119,10 +119,10 @@
           ("p" "Personal" ((agenda "" ((org-agenda-tag-filter-preset (list "+personal"))))))
           ("w" "Work" ((agenda "" ((org-agenda-tag-filter-preset (list "+work")))))))))
 
-;; Org Capture: C-c c opens templates rooted in the shared Org directory.
+;; Org Capture: C-c o c opens templates rooted in the shared Org directory.
 (use-package org-capture
   :ensure nil
-  :bind ("C-c c" . org-capture)
+  :bind ("C-c o c" . org-capture)
   :config
   (chamomile/org-ensure-agenda-directory)
   ;; Do not create a bookmark for the last captured entry.
@@ -150,20 +150,20 @@
             ("w" "工作任务" entry (file+headline ,work-file "任务")
              "* TODO %^{任务描述} :work:%^g\n  :PROPERTIES:\n  :CATEGORY: work\n  :Effort: %^{工作量|0:30|1:00|2:00|4:00}\n  :END:\n  %a")))))
 
-;; Org Clock: C-c C-x j jumps to the task currently being clocked.
+;; Org Clock: C-c o j jumps to the task currently being clocked.
 (use-package org-clock
   :ensure nil
-  :bind ("C-c C-x j" . org-clock-jump-to-current-clock))
+  :bind ("C-c o j" . org-clock-jump-to-current-clock))
 
 ;;;; Clipboard links
 
-;; Org Cliplink: read the clipboard URL and page title; C-x p i inserts an Org link.
+;; Org Cliplink: read the clipboard URL and page title; C-c o l inserts an Org link.
 ;; Avoid :after org: register keys at startup, but load only on invocation or template expansion.
 (use-package org-cliplink
   :commands (org-cliplink-capture org-cliplink-retrieve-title)
-  :bind ("C-x p i" . org-cliplink))
+  :bind ("C-c o l" . org-cliplink))
 
-;; C-x p t: insert a TODO with a web link at point.
+;; C-c o t: insert a TODO item with a titled web link from the clipboard at point.
 (defun chamomile/cliplink-task ()
   "Insert a TODO item with the title of the URL on the clipboard."
   (interactive)
@@ -174,7 +174,7 @@
                  (concat "* TODO " title "\n  [[" url "][" title "]]")
                (concat "* TODO " url "\n  [[" url "]]"))))))
 
-(keymap-global-set "C-x p t" #'chamomile/cliplink-task)
+(keymap-global-set "C-c o t" #'chamomile/cliplink-task)
 
 (provide 'init-org)
 ;;; init-org.el ends here

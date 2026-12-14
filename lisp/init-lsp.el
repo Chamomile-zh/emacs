@@ -34,7 +34,7 @@
   :ensure nil
   :commands eglot-ensure
   :bind (:map eglot-mode-map
-              ("C-c f" . eglot-format-buffer)); Format the buffer
+              ("C-c c f" . eglot-format-buffer))
   :init
   (dolist (entry chamomile/eglot-local-servers)
     (dolist (mode (cdr entry))
@@ -69,10 +69,10 @@
   :ensure nil
   :hook (prog-mode . flymake-mode)
   :bind (:map flymake-mode-map
-              ("M-n" . flymake-goto-next-error)
-              ("M-p" . flymake-goto-prev-error)
-              ("C-c d" . flymake-show-buffer-diagnostics)
-              ("C-c D" . flymake-show-project-diagnostics))
+              ("M-n"     . flymake-goto-next-error)
+              ("M-p"     . flymake-goto-prev-error)
+              ("C-c c d" . flymake-show-buffer-diagnostics)
+              ("C-c c D" . flymake-show-project-diagnostics))
   :init
   ;; Open the Flymake diagnostics buffer in a bottom side window.
   (add-to-list 'display-buffer-alist
@@ -193,12 +193,8 @@
   (corfu-auto-delay 0.2)
   (corfu-auto-prefix 2)
   (corfu-auto-trigger ".")
-  :custom
-  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
-  (eglot-autoshutdown t)
-  (eglot-events-buffer-config '(:size 0 :format full))
   :config
-  ;; literally return when select the prompt
+  ;; Insert a candidate only when one is explicitly selected; otherwise send a normal newline.
   (keymap-set corfu-map "RET"
               `(menu-item "" nil :filter
                           ,(lambda (&optional _)
@@ -209,19 +205,11 @@
   :after corfu
   :custom
   (corfu-popupinfo-delay '(0.5 . 0.2))
-  :custom
-  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
-  (eglot-autoshutdown t)
-  (eglot-events-buffer-config '(:size 0 :format full))
   :config
   (corfu-popupinfo-mode 1))
 
 (use-package nerd-icons-corfu
   :after corfu
-  :custom
-  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
-  (eglot-autoshutdown t)
-  (eglot-events-buffer-config '(:size 0 :format full))
   :config
   (add-to-list 'corfu-margin-formatters #'nerd-icons-corfu-formatter))
 

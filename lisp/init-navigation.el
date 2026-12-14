@@ -1,17 +1,75 @@
-;;; init-navigation.el --- Navigation, windows, search and Git -*- lexical-binding: t; -*-
+;;; init-navigation.el --- Completion, search, Git, windows, Eshell, and projects -*- lexical-binding: t; -*-
 
-;;;; File, buffer, and command selection
+;;;; Minibuffer completion and search (Vertico, Savehist, and Consult)
 
+;; Vertico: vertical completion UI for C-x C-f, C-x b, M-x, and all completing-read prompts.
+;; This global UI must start immediately; C-n / C-p navigates candidates.
+(use-package vertico
+  :init
+  (vertico-mode 1))
 
+;; Built-in Vertico extension: tidy path editing in file prompts
+;; (RET enters directories; Backspace removes a path component).
+(use-package vertico-directory
+  :after vertico
+  :ensure nil
+  :bind (:map vertico-map
+              ("RET"   . vertico-directory-enter)
+              ("DEL"   . vertico-directory-delete-char)
+              ("M-DEL" . vertico-directory-delete-word))
+  :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
 
-;;;; Git
+;; Built-in Savehist: persist minibuffer history so Vertico prioritizes frequent choices.
+;; early-init.el redirects savehist-file to cache/history.
+(use-package savehist
+  :ensure nil
+  :init
+  (savehist-mode 1))
 
-;; Magit: C-x g opens repository status and actions; load on first use.
+;; Use flex matching globally, partial-completion for file paths, and case-insensitive lookup.
+(setq completion-styles '(flex basic)
+      completion-category-overrides '((file (styles partial-completion)))
+      read-file-name-completion-ignore-case t
+      read-buffer-completion-ignore-case t)
+
+;; Consult: enhanced buffer switching, symbol jump, and search.
+;; Provides classic C-x / M-g / M-s bindings alongside the mnemonic C-c f Find prefix.
+(use-package consult
+  :bind (("C-x b"   . consult-buffer)
+         ("C-x r b" . consult-bookmark)
+         ("C-x M-:" . consult-complex-command)
+         ("C-c f i" . consult-imenu)
+         ("C-c f l" . consult-line)
+         ("C-c f r" . consult-ripgrep)
+         ("C-c f f" . consult-find)
+         (:map goto-map
+               ("g"   . consult-goto-line)
+               ("M-g" . consult-goto-line)
+               ("i"   . consult-imenu)
+               ("m"   . consult-mark)
+               ("o"   . consult-outline))
+         (:map search-map
+               ("l" . consult-line)
+               ("r" . consult-ripgrep)
+               ("g" . consult-grep)
+               ("d" . consult-find)))
+  :config
+  ;; Disable automatic buffer previews to avoid redrawing large or special buffers.
+  (consult-customize
+   consult-buffer
+   consult-buffer-other-window
+   consult-buffer-other-frame
+   consult-project-buffer
+   :preview-key nil))
+
+;;;; Git (Magit and Diff-hl)
+
+;; Magit: C-x g opens repository status and Git commands; load on first use.
 (use-package magit
   :bind ("C-x g" . magit-status))
 
-;; Diff-hl: mark Git changes beside line numbers; init-ui.el handles mode-line counts.
-;; C-x v [ / C-x v ] visits the previous / next change; C-x v * shows the current change.
+;; Diff-hl: show Git change indicators in the fringe; init-ui.el handles mode-line counts.
+;; Built-in VC navigation: C-x v [ / C-x v ] jumps between hunks, C-x v * shows hunk diff.
 (defun chamomile/enable-git-gutter ()
   "Enable gutter change indicators for a local file tracked by Git."
   (when (and buffer-file-name
@@ -22,21 +80,20 @@
 (use-package diff-hl
   :commands diff-hl-mode
   :init
-  ;; Enable after VC refreshes its state so indicators are drawn on the first visit.
-  ;; Handle only local files tracked by Git, including Markdown files.
+  ;; Run after VC registers the file backend so indicators appear on the first visit.
   (add-hook 'find-file-hook #'chamomile/enable-git-gutter 20)
   :config
-  ;; Refresh gutter indicators when Magit refreshes.
+  ;; Refresh gutter indicators whenever Magit updates repository state.
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 
-;;;; Window management
+;;;; Window management (Ace Window)
 
-;; Ace Window: select or act on windows with home-row keys; load on the first key invocation.
 (defun chamomile/aw-kill-buffer-and-window (window)
-  "Kill the buffer in WINDOW and delete WINDOW."
+  "Kill the buffer displayed in WINDOW and delete WINDOW."
   (with-selected-window window
     (kill-buffer-and-window)))
 
+;; Ace Window: jump to or act on windows with home-row letters via M-o (and C-x o).
 (use-package ace-window
   :bind (("M-o" . ace-window)
          ([remap other-window] . ace-window))
@@ -44,11 +101,11 @@
   (setq aw-keys '(?a ?s ?d ?f ?g ?h ?j ?k ?l)
         aw-scope 'frame
         aw-background t
-        ;; Always prompt for a dispatch key even with 2 windows so M-o t/w/X work.
+        ;; Always accept dispatch actions even with two windows so M-o t/w/X work.
         aw-dispatch-always t)
   :config
   (defun chamomile/toggle-window-split ()
-    "Toggle between horizontal and vertical split with two windows."
+    "Toggle between horizontal and vertical split when exactly two windows are open."
     (interactive)
     (if (= (count-windows) 2)
         (let* ((this-win-buffer (window-buffer))
@@ -72,42 +129,25 @@
             (set-window-buffer (next-window) next-win-buffer)
             (select-window first-win)
             (when this-win-2nd (other-window 1))))
-      (message "Window split toggle only works with exactly 2 windows")))
+      (message "Window split toggle requires exactly 2 windows")))
 
-  ;; X + window letter: kill its buffer and close the window; keep this in :config for lazy loading.
+  ;; Extra Ace Window dispatch keys:
+  ;;   X + letter: kill buffer and delete window
+  ;;   t: toggle horizontal/vertical split (2 windows)
+  ;;   w: swap two windows immediately
   (add-to-list 'aw-dispatch-alist
                '(?X chamomile/aw-kill-buffer-and-window "Kill Buffer and Window"))
-  ;; t: toggle horizontal/vertical split immediately (no description = no window prompt).
   (add-to-list 'aw-dispatch-alist
                '(?t chamomile/toggle-window-split))
-  ;; w: swap two windows immediately (use built-in m + letter to swap among 3+ windows).
   (add-to-list 'aw-dispatch-alist
                '(?w window-swap-states))
   :custom-face
   (aw-leading-char-face ((t (:foreground "#dc322f" :height 3.0 :weight bold)))))
 
-;; ;; Windmove: Shift + arrow selects a window in that direction; load on first use.
-;; (use-package windmove
-;;   :ensure nil
-;;   :bind (("S-<left>" . windmove-left)
-;;          ("S-<right>" . windmove-right)
-;;          ("S-<up>" . windmove-up)
-;;          ("S-<down>" . windmove-down)))
-
-;; ;; Winner: C-c <left> / C-c <right> undoes / redoes window layouts.
-;; ;; Enable at startup to record the layout preceding the first undo.
-;; (use-package winner
-;;   :ensure nil
-;;   :defer 1
-;;   :config
-;;   (winner-mode 1))
-
 ;;;; Eshell
 
-;; Eshell: the built-in shell, toggled with C-c e or opened with M-x eshell.
-;; Open it in a bottom side window (0.25 means 25% of the frame height).
 (defun chamomile/eshell-toggle ()
-  "Toggle a bottom Eshell drawer window."
+  "Toggle the bottom Eshell side drawer window."
   (interactive)
   (let* ((buf-name (if (boundp 'eshell-buffer-name) eshell-buffer-name "*eshell*"))
          (buf (get-buffer buf-name))
@@ -120,6 +160,7 @@
           (pop-to-buffer buf)
         (eshell)))))
 
+;; Eshell: toggle a 25%-height bottom shell drawer with C-c e.
 (use-package eshell
   :ensure nil
   :bind ("C-c e" . chamomile/eshell-toggle)
@@ -130,7 +171,7 @@
                  (side . bottom)
                  (window-height . 0.25)))
   :config
-  ;; A compact colored prompt: blue path and highlighted arrow.
+  ;; Compact prompt displaying the abbreviated working directory and arrow.
   (setq eshell-prompt-regexp "^[^❯\n]*❯ "
         eshell-prompt-function
         (lambda ()
@@ -138,7 +179,7 @@
            (propertize (abbreviate-file-name default-directory) 'face 'font-lock-keyword-face)
            (propertize " ❯ " 'face 'font-lock-constant-face)))))
 
-;;;; Projects, search, and navigation
+;;;; Projects
 
 (defun chamomile/project-refresh-dashboard ()
   "Refresh an existing Dashboard after updating the known project list."
@@ -149,7 +190,7 @@
 
 (defun chamomile/project-add ()
   "Remember the current project and refresh Dashboard without opening it.
-Outside a project, prompt for a project directory.  Only its path is saved."
+Outside a project, prompt for a project directory.  Only its root path is saved."
   (interactive)
   (require 'project)
   (let* ((project (project-current t))
@@ -158,7 +199,7 @@ Outside a project, prompt for a project directory.  Only its path is saved."
     (unless (member root (project-known-project-roots))
       (user-error "Project is excluded from the known project list: %s" root))
     (chamomile/project-refresh-dashboard)
-    (message "Add Projects：%s" root)))
+    (message "Remembered project: %s" root)))
 
 (defun chamomile/project-forget (root)
   "Forget project ROOT and refresh Dashboard, leaving all files untouched."
@@ -166,26 +207,27 @@ Outside a project, prompt for a project directory.  Only its path is saved."
    (progn
      (require 'project)
      (unless (project-known-project-roots)
-       (user-error "Project list is null"))
-     (list (project-prompt-project-dir "Choose project to delete：" nil t))))
+       (user-error "No known projects"))
+     (list (project-prompt-project-dir "Forget project: " nil t))))
   (require 'project)
-  (when (y-or-n-p (format "Remove from project list: %s?" root))
+  (when (y-or-n-p (format "Remove from project list: %s? " root))
     (project-forget-project root)
     (chamomile/project-refresh-dashboard)))
 
-;; Dashboard reads project.el's known roots; keep project management on demand.
-;; C-x p retains its built-in commands and the existing Org link shortcuts.
+;; Built-in project.el: manage known project roots under C-c p while keeping C-x p intact.
 (use-package project
   :ensure nil
-  :bind (("C-c p a" . chamomile/project-add)
-         ("C-c p d" . chamomile/project-forget)
-         ("C-c p p" . project-switch-project))
+  :bind (("C-c p p" . project-switch-project)
+         ("C-c p a" . chamomile/project-add)
+         ("C-c p d" . chamomile/project-forget))
   :config
   (dolist (marker '("Cargo.toml" "build.zig" "CMakeLists.txt"
                     "GNUmakefile" "makefile" "Makefile" "go.mod"))
     (add-to-list 'project-vc-extra-root-markers marker)))
 
-;; C-c s: recursively search for the selection, or prompt when no region is active.
+;;;; File and text lookup (FFAP and rgrep)
+
+;; C-c f g: recursively grep for the active region, or prompt when no region is selected.
 (defun chamomile/rgrep-selected (beg end)
   "Search for the active region with rgrep, or prompt when there is no region."
   (interactive (if (use-region-p)
@@ -195,12 +237,11 @@ Outside a project, prompt for a project directory.  Only its path is saved."
       (call-interactively #'rgrep)
     (rgrep (buffer-substring-no-properties beg end) "*" default-directory)))
 
-(keymap-global-set "C-c s" #'chamomile/rgrep-selected)
+(keymap-global-set "C-c f g" #'chamomile/rgrep-selected)
 
-;; FFAP: detect paths at point; C-c o opens them in another window, including C/C++ headers.
-;; Scan system header directories only when first needed by file navigation commands.
+;; FFAP: detect file paths and C/C++ #include headers at point; open in another window via C-c f o.
 (defun chamomile/get-gcc-cpp-include-dirs ()
-  "Return the include paths of the newest GCC C++ headers on this system."
+  "Return include directories of the newest installed GCC C++ standard library."
   (let ((base-dir "/usr/include/c++"))
     (when (file-directory-p base-dir)
       (when-let* ((version (car (sort (directory-files base-dir nil "^[0-9]+\\(\\.[0-9]+\\)*$")
@@ -237,70 +278,7 @@ Outside a project, prompt for a project directory.  Only its path is saved."
             (find-file-other-window file)
           (call-interactively #'find-file-other-window))))))
 
-(keymap-global-set "C-c o" #'chamomile/find-file-at-point)
-
-;;;; Vertico and Consult
-
-;; Vertico: handles minibuffer completion, including C-x C-f, C-x b, and M-x.
-;; This global completion UI must start immediately; C-n / C-p selects candidates.
-(use-package vertico
-  :init
-  (vertico-mode 1))
-
-;; Built-in Vertico extension: directory navigation when finding files
-;; (RET enters directories; Backspace deletes a directory component).
-(use-package vertico-directory
-  :after vertico
-  :ensure nil
-  :bind (:map vertico-map
-              ("RET" . vertico-directory-enter)
-              ("DEL" . vertico-directory-delete-char)
-              ("M-DEL" . vertico-directory-delete-word))
-  :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
-
-;; Built-in Savehist: save command and completion history so Vertico can prioritize frequent choices.
-;; early-init.el redirects its file to cache/history.
-(use-package savehist
-  :ensure nil
-  :init
-  (savehist-mode 1))
-
-;; Flexible matching with partial-completion for file paths and case-insensitive matching.
-(setq completion-styles '(flex basic)
-      completion-category-overrides '((file (styles partial-completion)))
-      read-file-name-completion-ignore-case t
-      read-buffer-completion-ignore-case t)
-;; (use-package orderless
-;;   :init
-;;   (setq completion-styles '(orderless basic)
-;;         completion-category-defaults nil
-;;         completion-category-overrides '((file (styles partial-completion)))))
-
-;; Consult: enhanced buffer switching, bookmarks, symbol lookup, and search.
-(use-package consult
-  :bind (("C-x b" . consult-buffer)
-         ("C-x r b" . consult-bookmark)
-         ("C-x M-:" . consult-complex-command)
-         ("C-c i m" . consult-imenu)
-         (:map goto-map
-               ("g" . consult-goto-line)
-               ("M-g" . consult-goto-line)
-               ("i" . consult-imenu)
-               ("m" . consult-mark)
-               ("o" . consult-outline))
-         (:map search-map
-               ("l" . consult-line)
-               ("r" . consult-ripgrep)
-               ("g" . consult-grep)
-               ("d" . consult-find)))
-  :config
-  ;; Disable automatic buffer previews to avoid redrawing large or special buffers.
-  (consult-customize
-   consult-buffer
-   consult-buffer-other-window
-   consult-buffer-other-frame
-   consult-project-buffer
-   :preview-key nil))
+(keymap-global-set "C-c f o" #'chamomile/find-file-at-point)
 
 (provide 'init-navigation)
 ;;; init-navigation.el ends here
