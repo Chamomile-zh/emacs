@@ -39,6 +39,10 @@
   (dolist (entry chamomile/eglot-local-servers)
     (dolist (mode (cdr entry))
       (add-hook (intern (format "%s-hook" mode)) #'chamomile/eglot-ensure-local)))
+  :custom
+  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
+  (eglot-autoshutdown t)
+  (eglot-events-buffer-config '(:size 0 :format full))
   :config
   ;; Share clangd between Simple C and C++ buffers, retaining valid LSP IDs.
   ;; Let clangd discover compile_commands.json rather than forcing a build directory.
@@ -61,7 +65,27 @@
 
 ;; Eglot enables Flymake; show the most severe diagnostic at line end without changing source text.
 ;; M-x flymake-show-buffer-diagnostics shows all diagnostics; do not load Flymake here.
-(setq flymake-show-diagnostics-at-end-of-line 'short)
+(use-package flymake
+  :ensure nil
+  :hook (prog-mode . flymake-mode)
+  :bind (:map flymake-mode-map
+              ("M-n" . flymake-goto-next-error)
+              ("M-p" . flymake-goto-prev-error)
+              ("C-c d" . flymake-show-buffer-diagnostics)
+              ("C-c D" . flymake-show-project-diagnostics))
+  :init
+  ;; Open the Flymake diagnostics buffer in a bottom side window.
+  (add-to-list 'display-buffer-alist
+               '("\\`\\*Flymake diagnostics"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . bottom)
+                 (slot . 1)
+                 (window-height . 0.25)))
+  :custom
+  ;; Display the most severe diagnostic at the end of each line (Emacs 30+).
+  ;; Use t instead of 'short to show all diagnostics on the line.
+  (flymake-show-diagnostics-at-end-of-line 'short)
+  (flymake-no-changes-timeout 0.5))
 
 ;;;; Snippet completion
 
@@ -96,7 +120,7 @@
   ;; Keep file completion separate because it uses different completion boundaries.
   (setq-local corfu-auto t
               completion-at-point-functions
-              '(cape-file chamomile/elisp-and-buffer-capf t))
+              '(cape-file chamomile/elisp-and-buffer-capf))
   (corfu-mode 1))
 
 (defun chamomile/prepare-scratch-completion ()
@@ -105,7 +129,12 @@
   (when (and (equal (buffer-name) "*scratch*") (not buffer-file-name))
     (add-hook 'post-self-insert-hook #'chamomile/corfu-start-in-scratch nil t)))
 
-;; Enable popups only while Eglot manages the buffer; disable them when management stops.
+(defun chamomile/corfu-for-editing ()
+  "Enable manual Corfu popups in file-backed editing buffers."
+  (when buffer-file-name
+    (corfu-mode 1)))
+
+;; Enable automatic popups while Eglot manages the buffer; fall back to manual Corfu when stopped.
 (defun chamomile/corfu-for-eglot ()
   "Enable automatic completion while Eglot manages the buffer."
   (if (eglot-managed-p)
@@ -126,7 +155,8 @@
                                 #'eglot-completion-at-point
                               capf))
                           completion-at-point-functions)))
-    (when (bound-and-true-p corfu-mode)
+    (kill-local-variable 'corfu-auto)
+    (unless (or buffer-file-name (not (bound-and-true-p corfu-mode)))
       (corfu-mode -1))))
 
 ;; Enable automatic Corfu completion when editing .el configuration files.
@@ -136,11 +166,7 @@
   (unless (derived-mode-p 'lisp-interaction-mode)
     (setq-local corfu-auto t
                 completion-at-point-functions
-                (mapcar (lambda (capf)
-                          (if (eq capf #'elisp-completion-at-point)
-                              #'chamomile/elisp-and-buffer-capf
-                            capf))
-                        completion-at-point-functions))
+                '(cape-file chamomile/elisp-and-buffer-capf))
     (corfu-mode 1)))
 
 ;; Enable Corfu completion in Eshell.
@@ -151,20 +177,26 @@
               corfu-quit-no-match t)    ; Dismiss when no candidates match
   (corfu-mode 1))
 
-
 (use-package corfu
   :commands corfu-mode
-:hook ((eglot-managed-mode . chamomile/corfu-for-eglot)
-       (lisp-interaction-mode . chamomile/prepare-scratch-completion)
-       (emacs-lisp-mode . chamomile/corfu-for-elisp)
+  :hook ((prog-mode . chamomile/corfu-for-editing)
+         (text-mode . chamomile/corfu-for-editing)
+         (eglot-managed-mode . chamomile/corfu-for-eglot)
+         (lisp-interaction-mode . chamomile/prepare-scratch-completion)
+         (emacs-lisp-mode . chamomile/corfu-for-elisp)
          (eshell-mode . chamomile/corfu-for-eshell))
   :custom
   ;; Preserve default corfu-continue-commands so repeated C-n/C-p keeps the popup open.
-  ;; Request candidates immediately after typing, without an extra delay; a dot also triggers member completion.
-  (corfu-preselect 'prompt) ; don't auto select the first one
+  ;; Keep automatic popups off by default; Eglot, Elisp, scratch, and Eshell enable them locally.
+  (corfu-auto nil)
+  (corfu-preselect 'prompt) ; Do not auto-select the first candidate
   (corfu-auto-delay 0.2)
   (corfu-auto-prefix 2)
   (corfu-auto-trigger ".")
+  :custom
+  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
+  (eglot-autoshutdown t)
+  (eglot-events-buffer-config '(:size 0 :format full))
   :config
   ;; literally return when select the prompt
   (keymap-set corfu-map "RET"
@@ -177,19 +209,28 @@
   :after corfu
   :custom
   (corfu-popupinfo-delay '(0.5 . 0.2))
+  :custom
+  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
+  (eglot-autoshutdown t)
+  (eglot-events-buffer-config '(:size 0 :format full))
   :config
   (corfu-popupinfo-mode 1))
 
 (use-package nerd-icons-corfu
   :after corfu
+  :custom
+  ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
+  (eglot-autoshutdown t)
+  (eglot-events-buffer-config '(:size 0 :format full))
   :config
   (add-to-list 'corfu-margin-formatters #'nerd-icons-corfu-formatter))
 
 (use-package cape
   :commands (cape-dabbrev cape-file cape-wrap-super)
   :init
-  (add-hook 'completion-at-point-functions #'cape-dabbrev)
-  (add-hook 'completion-at-point-functions #'cape-file))
+  ;; Append as global fallbacks so mode-specific CAPFs always run first.
+  (add-hook 'completion-at-point-functions #'cape-file t)
+  (add-hook 'completion-at-point-functions #'cape-dabbrev t))
 
 (provide 'init-lsp)
 ;;; init-lsp.el ends here

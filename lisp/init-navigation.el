@@ -104,12 +104,25 @@
 
 ;;;; Eshell
 
-;; Eshell: the built-in shell, opened with M-x eshell.
-;; Open it in a bottom side window instead of using the entire display.
-;; Adjust window-height to change its size (0.3 means 30% of the frame height).
+;; Eshell: the built-in shell, toggled with C-c e or opened with M-x eshell.
+;; Open it in a bottom side window (0.25 means 25% of the frame height).
+(defun chamomile/eshell-toggle ()
+  "Toggle a bottom Eshell drawer window."
+  (interactive)
+  (let* ((buf-name (if (boundp 'eshell-buffer-name) eshell-buffer-name "*eshell*"))
+         (buf (get-buffer buf-name))
+         (win (and buf (get-buffer-window buf))))
+    (if win
+        (if (one-window-p)
+            (bury-buffer buf)
+          (delete-window win))
+      (if buf
+          (pop-to-buffer buf)
+        (eshell)))))
+
 (use-package eshell
   :ensure nil
-  :defer t
+  :bind ("C-c e" . chamomile/eshell-toggle)
   :init
   (add-to-list 'display-buffer-alist
                '("\\`\\*eshell\\*\\'"
@@ -122,7 +135,7 @@
         eshell-prompt-function
         (lambda ()
           (concat
-           (propertize (abbreviate-file-name (eshell/pwd)) 'face 'font-lock-keyword-face)
+           (propertize (abbreviate-file-name default-directory) 'face 'font-lock-keyword-face)
            (propertize " ❯ " 'face 'font-lock-constant-face)))))
 
 ;;;; Projects, search, and navigation
@@ -184,17 +197,14 @@ Outside a project, prompt for a project directory.  Only its path is saved."
 
 (keymap-global-set "C-c s" #'chamomile/rgrep-selected)
 
-;; C-c i m: use Imenu to jump to functions, types, or other entries in the current buffer.
-(keymap-global-set "C-c i m" #'imenu)
-
 ;; FFAP: detect paths at point; C-c o opens them in another window, including C/C++ headers.
-;; Scan system header directories only when first needed by Ido or file navigation commands.
+;; Scan system header directories only when first needed by file navigation commands.
 (defun chamomile/get-gcc-cpp-include-dirs ()
   "Return the include paths of the newest GCC C++ headers on this system."
   (let ((base-dir "/usr/include/c++"))
     (when (file-directory-p base-dir)
       (when-let* ((version (car (sort (directory-files base-dir nil "^[0-9]+\\(\\.[0-9]+\\)*$")
-                                      #'version>))))
+                                      (lambda (a b) (version< b a))))))
         (let ((directory (expand-file-name version base-dir)))
           (seq-filter #'file-directory-p
                       (list directory
@@ -228,23 +238,16 @@ Outside a project, prompt for a project directory.  Only its path is saved."
           (call-interactively #'find-file-other-window))))))
 
 (keymap-global-set "C-c o" #'chamomile/find-file-at-point)
-;; Keep cancellation available even after the C-x prefix, including on config reload.
-
 
 ;;;; Vertico and Consult
 
-;; Vertico: a lightweight vertical completion UI recommended for use with Consult.
-;; Takes over completing-read from ido-everywhere; C-x C-f / C-x b still use Ido.
-;; This global completion UI must start immediately; :init is the recommended setup.
-;;;; Vertico, Orderless, and Consult
-
-;; Vertico: handles all completion, including C-x C-f, C-x b, and M-x.
-;; C-n / C-p selects candidates by default.
+;; Vertico: handles minibuffer completion, including C-x C-f, C-x b, and M-x.
+;; This global completion UI must start immediately; C-n / C-p selects candidates.
 (use-package vertico
   :init
   (vertico-mode 1))
 
-;; Built-in Vertico extension: Ido-like directory navigation when finding files
+;; Built-in Vertico extension: directory navigation when finding files
 ;; (RET enters directories; Backspace deletes a directory component).
 (use-package vertico-directory
   :after vertico
@@ -256,26 +259,29 @@ Outside a project, prompt for a project directory.  Only its path is saved."
   :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
 
 ;; Built-in Savehist: save command and completion history so Vertico can prioritize frequent choices.
-;; Replaces smex; early-init.el redirects its file to cache/history.
+;; early-init.el redirects its file to cache/history.
 (use-package savehist
   :ensure nil
   :init
   (savehist-mode 1))
 
-;; Orderless: replace ido-enable-flex-matching with space-separated matching in any order.
-;; To avoid another package, remove this block and use built-in (setq completion-styles '(flex basic)).
- (setq completion-styles '(flex basic))
+;; Flexible matching with partial-completion for file paths and case-insensitive matching.
+(setq completion-styles '(flex basic)
+      completion-category-overrides '((file (styles partial-completion)))
+      read-file-name-completion-ignore-case t
+      read-buffer-completion-ignore-case t)
 ;; (use-package orderless
 ;;   :init
 ;;   (setq completion-styles '(orderless basic)
 ;;         completion-category-defaults nil
 ;;         completion-category-overrides '((file (styles partial-completion)))))
 
-;; Consult: bind C-x b to consult-buffer, with live preview, recent files, and bookmarks.
+;; Consult: enhanced buffer switching, bookmarks, symbol lookup, and search.
 (use-package consult
-  :bind (("C-x b" . consult-buffer)          ; Replace Ido buffer switching
+  :bind (("C-x b" . consult-buffer)
          ("C-x r b" . consult-bookmark)
          ("C-x M-:" . consult-complex-command)
+         ("C-c i m" . consult-imenu)
          (:map goto-map
                ("g" . consult-goto-line)
                ("M-g" . consult-goto-line)
@@ -288,17 +294,13 @@ Outside a project, prompt for a project directory.  Only its path is saved."
                ("g" . consult-grep)
                ("d" . consult-find)))
   :config
-  ;; Disable automatic buffer previews to avoid redrawing large or special buffers such as egfx-browser.
+  ;; Disable automatic buffer previews to avoid redrawing large or special buffers.
   (consult-customize
    consult-buffer
    consult-buffer-other-window
    consult-buffer-other-frame
    consult-project-buffer
    :preview-key nil))
-
-;;;; Native browser (egfx-browser)
-
-
 
 (provide 'init-navigation)
 ;;; init-navigation.el ends here

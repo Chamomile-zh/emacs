@@ -20,13 +20,19 @@
 (require 'use-package)
 (setq use-package-always-ensure t)
 
+(defvar chamomile/package-refreshed-p nil
+  "Non-nil once package archive indexes have been refreshed in this session.")
+
 (defun chamomile/package-install-with-refresh (install &rest args)
-  "Call INSTALL with ARGS, refreshing package indexes once on failure."
-  (condition-case nil
+  "Call INSTALL with ARGS, refreshing package indexes at most once per session on failure."
+  (condition-case err
       (apply install args)
     (error
-     (package-refresh-contents)
-     (apply install args))))
+     (if chamomile/package-refreshed-p
+         (signal (car err) (cdr err))
+       (setq chamomile/package-refreshed-p t)
+       (package-refresh-contents)
+       (apply install args)))))
 
 ;; Refresh and retry only when local indexes are stale; installed packages need no network.
 (advice-add 'package-install :around #'chamomile/package-install-with-refresh)

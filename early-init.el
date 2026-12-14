@@ -3,7 +3,9 @@
 ;;;; Startup performance
 
 ;; Reduce GC during startup, then restore 16 MiB to avoid long interactive pauses.
-(setq gc-cons-threshold (* 100 1024 1024))
+;; Increase IPC read chunk size for large LSP responses (e.g., clangd, rust-analyzer).
+(setq gc-cons-threshold (* 100 1024 1024)
+      read-process-output-max (* 1024 1024))
 
 (defun chamomile/restore-gc-threshold ()
   "Restore the lower GC threshold for interactive use."
@@ -26,6 +28,7 @@
       savehist-file (expand-file-name "history" chamomile/cache-dir)
       auto-save-list-file-prefix (expand-file-name "auto-save-list/.saves-" chamomile/cache-dir)
       eshell-directory-name (expand-file-name "eshell/" chamomile/cache-dir)
+      tramp-persistency-file-name (expand-file-name "tramp" chamomile/cache-dir)
       ;; Built-in Transient stores history in user-emacs-directory/transient/ by default.
       ;; Set these before Transient first loads (e.g. via Magit) to avoid old paths.
       transient-history-file (expand-file-name "transient/history.el" chamomile/cache-dir)
@@ -57,8 +60,10 @@
 ;; Serialize the cache on exit for direct hits at the next startup.
 (add-hook 'kill-emacs-hook
           (lambda ()
-            (with-temp-file chamomile/lpf-cache-file
-              (insert (prin1-to-string chamomile/lpf-cache)))))
+            (let ((print-length nil)
+                  (print-level nil))
+              (with-temp-file chamomile/lpf-cache-file
+                (insert (prin1-to-string chamomile/lpf-cache))))))
 
 (defvar chamomile/lpf-training t
   "Non-nil means populate the cache on a cache miss.")

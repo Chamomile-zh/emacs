@@ -1,4 +1,5 @@
 ;;; init-ui.el --- Theme, fonts and display defaults -*- lexical-binding: t; -*-
+;;; Commentary:
 
 ;;;; Theme
 
@@ -12,27 +13,27 @@
 
 ;;;; GUI fonts
 
-(defun chamomile/setup-fonts ()
-  "Use installed monospace and CJK fonts in the selected GUI frame."
-  (when (display-graphic-p)
-    ;; Query installed font families once to avoid repeated fontconfig calls.
-    (let ((families (font-family-list))
-          (frame (selected-frame)))
-      ;; Main monospace font; check the same family that will be applied.
-      (when (member "LigaMonaco Nerd Font" families)
-        (set-face-attribute 'default frame
-                            :family "LigaMonaco Nerd Font"
-                            :height 120
-                            :weight 'regular))
-      ;; Assign a CJK font while preserving normal fallback for other symbols.
-      (when (member "Noto Sans CJK SC" families)
-        (dolist (script '(han kana cjk-misc bopomofo))
-          (set-fontset-font t script (font-spec :family "Noto Sans CJK SC")
-                            frame 'prepend))))))
+(defun chamomile/setup-fonts (&optional frame)
+  "Use installed monospace and CJK fonts in GUI FRAME or the selected frame."
+  (let ((frame (or frame (selected-frame))))
+    (when (display-graphic-p frame)
+      ;; Query installed font families once to avoid repeated fontconfig calls.
+      (let ((families (font-family-list frame)))
+        ;; Main monospace font; apply to both existing and future GUI frames.
+        (when (member "Ioskeley Mono" families)
+          (set-face-attribute 'default nil
+                              :family "Ioskeley Mono"
+                              :height 120
+                              :weight 'regular))
+        ;; Assign a CJK font while preserving normal fallback for other symbols.
+        (when (member "Noto Sans CJK SC" families)
+          (dolist (script '(han kana cjk-misc bopomofo))
+            (set-fontset-font t script (font-spec :family "Noto Sans CJK SC")
+                              frame 'prepend)))))))
 
-;; Set fonts for ordinary GUI frames and later daemon frames; skip terminals.
+;; Set fonts for initial GUI frames and later frames (C-x 5 2 and daemon); skip terminals.
 (add-hook 'after-init-hook #'chamomile/setup-fonts)
-(add-hook 'server-after-make-frame-hook #'chamomile/setup-fonts)
+(add-hook 'after-make-frame-functions #'chamomile/setup-fonts)
 
 ;;;; Mode line
 
@@ -118,9 +119,9 @@
   ;; Name custom prefix maps without changing their actual bindings.
   (which-key-add-key-based-replacements
     "C-c p" "Projects"
-    "C-c p a" "add-Projects"
-    "C-c p d" "delete-projects"
-    "C-c p p" "switch-projects"
+    "C-c p a" "add-project"
+    "C-c p d" "delete-project"
+    "C-c p p" "switch-project"
     "C-c S" "Session"
     "C-c S s" "save-session"
     "C-c S l" "restore-session"
@@ -128,7 +129,14 @@
     "C-c S u" "update-current-session"
     "C-c i" "Navigation"
     "C-c i m" "locate-function-or-symbol"
-    "C-c &" "Coding-templates"
+    "C-c &" "Snippets"
+    "C-c e" "toggle-eshell"
+    "C-c d" "buffer-diagnostics"
+    "C-c D" "project-diagnostics"
+    "C-c f" "format-buffer"
+    "C-c s" "rgrep-search"
+    "C-c o" "open-file-at-point"
+    "C-c w" "delete-trailing-whitespace"
     "C-c C-x" "Org tools"
     "C-x p" "Projects / Org link")
   (which-key-mode 1))
@@ -137,12 +145,13 @@
 
 ;;;; Scrolling and line numbers
 
-;; Scroll in small steps; show relative line numbers and the current column in the mode line.
+;; Scroll in small steps; show relative line numbers in editing buffers and column in mode line.
 (setq scroll-step 1
       scroll-conservatively 10000
       display-line-numbers-type 'relative)
 (column-number-mode 1)
-(global-display-line-numbers-mode 1)
+(dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook))
+  (add-hook hook #'display-line-numbers-mode))
 
 ;;;; Startup dashboard
 

@@ -37,17 +37,10 @@
         org-special-ctrl-a/e t
         org-M-RET-may-split-line '((default . nil))
         ;; Do not add two extra spaces of indentation inside source blocks.
-        org-edit-src-content-indentation 0)
+        org-src-content-indentation 0)
 
   ;; Support <s TAB for quick source block insertion.
   (require 'org-tempo))
-
-;; Org Modern: modern typography for Org buffers without changing file contents.
-;; Load with Org and enable on the first .org visit.
-;;(use-package org-modern
-;;  :after org
-;;  :config
-;;  (global-org-modern-mode 1))
 
 ;; Org Modern: modern typography for Org buffers without changing file contents.
 ;; Load on the first Org file or agenda visit to avoid slowing startup.
@@ -77,14 +70,14 @@
   (setq org-modern-list
         '((?- . "•")
           (?+ . "◦")
-          (?* . "▹")))
+          (?* . "▹"))))
 
-  ;; Increase line spacing only in Org buffers; use setq-default for a global setting.
-  (add-hook 'org-mode-hook (lambda () (setq-local line-spacing 0.1))))
+(defun chamomile/org-mode-setup ()
+  "Enable soft wrapping and slightly wider line spacing in Org buffers."
+  (visual-line-mode 1)
+  (setq-local line-spacing 0.1))
 
-
-(add-hook 'org-mode-hook #'visual-line-mode)
-(setq org-startup-indented t)
+(add-hook 'org-mode-hook #'chamomile/org-mode-setup)
 
 ;; Track how often a task is postponed using the MOVE_COUNTER property.
 (defun chamomile/org-increment-move-counter ()
@@ -130,11 +123,11 @@
 (use-package org-capture
   :ensure nil
   :bind ("C-c c" . org-capture)
-  :init
-  ;; Do not create a bookmark for the last captured entry.
-  (setq org-capture-bookmark nil)
   :config
   (chamomile/org-ensure-agenda-directory)
+  ;; Do not create a bookmark for the last captured entry.
+  (setq org-bookmark-names-plist
+        (plist-put (copy-sequence org-bookmark-names-plist) :last-capture nil))
   (let ((tasks-file (expand-file-name "tasks.org" chamomile/org-agenda-dir))
         (diary-file (expand-file-name "diary.org" chamomile/org-agenda-dir))
         (meetings-file (expand-file-name "meetings.org" chamomile/org-agenda-dir))

@@ -95,11 +95,13 @@
 ;;;; Multiple cursors and common editing commands
 
 ;; Multiple Cursors: edit lines or matches simultaneously; load on the first key invocation.
+;; Keep skip/unmark inside mc/keymap so C-c C-s and C-c C-d do not conflict with Org or other major modes.
 (use-package multiple-cursors
   :bind (("C-S-c C-S-c" . mc/edit-lines)           ; Add a cursor to each selected line
          ("C->" . mc/mark-next-like-this)           ; Select the next match
          ("C-<" . mc/mark-previous-like-this)       ; Select the previous match
          ("C-c C-<" . mc/mark-all-like-this)        ; Select all matches in the buffer
+         :map mc/keymap
          ("C-c C-s" . mc/skip-to-next-like-this)    ; Skip the current match and select the next
          ("C-c C-d" . mc/unmark-next-like-this)))  ; Remove the last cursor added at a following match
 
@@ -113,17 +115,16 @@
 
 ;;;; Trailing whitespace
 
-;; Highlight trailing whitespace; C-c w removes it, and selected languages clean it on save.
-(setq-default show-trailing-whitespace t)
+;; Highlight trailing whitespace only in editing buffers; C-c w removes it, and selected languages clean on save.
+(setq-default show-trailing-whitespace nil)
 (keymap-global-set "C-c w" #'delete-trailing-whitespace)
 
-(defun chamomile/hide-trailing-whitespace ()
-  "Hide trailing whitespace in the current non-editing buffer."
-  (setq-local show-trailing-whitespace nil))
+(defun chamomile/show-trailing-whitespace ()
+  "Show trailing whitespace in the current editing buffer."
+  (setq-local show-trailing-whitespace t))
 
-(dolist (hook '(term-mode-hook vterm-mode-hook compilation-mode-hook
-                dired-mode-hook minibuffer-setup-hook))
-  (add-hook hook #'chamomile/hide-trailing-whitespace))
+(dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook))
+  (add-hook hook #'chamomile/show-trailing-whitespace))
 
 (defun chamomile/auto-clean-whitespace-on-save ()
   "Delete trailing whitespace when saving the current buffer."
@@ -167,9 +168,7 @@
   ;; Invert document colors for dark themes; toggle individual documents with
   ;; M-x emureader-dark-mode.
   ;; Version 0.4.0 provides only buffer-local emureader-dark-mode, not a global mode.
- ;; (add-hook 'emureader-mode-hook #'emureader-dark-mode)
-  ;; Remove the previous whole-buffer workaround when reloading this configuration.
-  (advice-remove 'emureader-outline-show 'my/emureader-decode-outline-utf8)
+  ;; (add-hook 'emureader-mode-hook #'emureader-dark-mode)
   (with-eval-after-load 'emureader-dyn
     (advice-add 'emureader-dyn--load-doc :after
                 #'chamomile/emureader-decode-current-outline)))
