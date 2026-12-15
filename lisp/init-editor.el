@@ -1,7 +1,8 @@
 ;;; init-editor.el --- Editing defaults and text commands -*- lexical-binding: t; -*-
-
+;;; Commentary:
 ;;;; Saving files and exiting
 
+;;; Code:
 ;; Vundo: load the visual undo tree on C-x u.
 ;; In the tree, f/b moves forward/back, n/p switches branches, RET accepts, q quits.
 (use-package vundo

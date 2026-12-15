@@ -72,10 +72,17 @@
           (?+ . "◦")
           (?* . "▹"))))
 
+(defun chamomile/org-electric-pair-inhibit (char)
+  "Do not auto-pair `<' in Org buffers so `<s' and `<src' templates expand cleanly."
+  (if (char-equal char ?<)
+      t
+    (electric-pair-default-inhibit char)))
+
 (defun chamomile/org-mode-setup ()
-  "Enable soft wrapping and slightly wider line spacing in Org buffers."
+  "Configure soft wrapping, line spacing, and electric-pair behavior in Org buffers."
   (visual-line-mode 1)
-  (setq-local line-spacing 0.1))
+  (setq-local line-spacing 0.1
+              electric-pair-inhibit-predicate #'chamomile/org-electric-pair-inhibit))
 
 (add-hook 'org-mode-hook #'chamomile/org-mode-setup)
 

@@ -177,6 +177,67 @@
                 '(cape-file chamomile/elisp-and-buffer-capf))
     (corfu-mode 1)))
 
+;; Enable automatic Corfu completion in Org buffers.
+;; Take over org-tempo structure blocks under #begin / #+begin / #src and merge snippets with dabbrev.
+(defun chamomile/org-block--snippet (block)
+  "Return a Yasnippet template string for Org structure BLOCK."
+  (let ((head (car (split-string block))))
+    (if (member block '("src" "export"))
+        (format "#+begin_%s $1\n$0\n#+end_%s" block head)
+      (format "#+begin_%s\n$0\n#+end_%s" block head))))
+
+(defun chamomile/org-block--candidates ()
+  "Build Corfu block candidates from `org-structure-template-alist', placing `src' first."
+  (let ((cands (mapcar (lambda (entry)
+                         (let ((key (car entry))
+                               (block (cdr entry)))
+                           (propertize (concat "begin_" block)
+                                       'org-block-type block
+                                       'org-block-key key)))
+                       org-structure-template-alist)))
+    (if-let* ((src (seq-find (lambda (c) (string= c "begin_src")) cands)))
+        (cons src (delete src cands))
+      cands)))
+
+(defun chamomile/org-block--doc-buffer (cand)
+  "Return a preview buffer showing the expanded Org block for CAND."
+  (let ((block (or (get-text-property 0 'org-block-type cand)
+                   (string-remove-prefix "begin_" cand))))
+    (with-current-buffer (get-buffer-create " *chamomile-org-block-doc*")
+      (erase-buffer)
+      (insert (replace-regexp-in-string
+               "\\$[0-9]+" "" (chamomile/org-block--snippet block)))
+      (current-buffer))))
+
+(defun chamomile/org-block--expand (cand status)
+  "Replace the line prefix with the full Org block for CAND on completion."
+  (when (eq status 'finished)
+    (let* ((block (or (get-text-property 0 'org-block-type cand)
+                      (string-remove-prefix "begin_" cand)))
+           (end (point))
+           (beg (save-excursion
+                  (beginning-of-line)
+                  (skip-chars-forward " \t")
+                  (point)))
+           (snippet (chamomile/org-block--snippet block)))
+      (if (bound-and-true-p yas-minor-mode)
+          (yas-expand-snippet snippet beg end)
+        (delete-region beg end)
+        (insert (replace-regexp-in-string "\\$[0-9]+" "" snippet))))))
+
+(defun chamomile/org-and-snippet-capf ()
+  "Merge snippet triggers and buffer words for Org buffers."
+  (cape-wrap-super #'chamomile/snippet-capf #'cape-dabbrev))
+
+(defun chamomile/corfu-for-org ()
+  "Enable automatic Corfu completion in Org buffers."
+  (setq-local corfu-auto t
+              completion-at-point-functions
+              '(pcomplete-completions-at-point
+                cape-file
+                chamomile/org-and-snippet-capf))
+  (corfu-mode 1))
+
 ;; Enable Corfu completion in Eshell.
 (defun chamomile/corfu-for-eshell ()
   "Enable Corfu completion in Eshell."
@@ -192,10 +253,11 @@
          (eglot-managed-mode . chamomile/corfu-for-eglot)
          (lisp-interaction-mode . chamomile/prepare-scratch-completion)
          (emacs-lisp-mode . chamomile/corfu-for-elisp)
+         (org-mode . chamomile/corfu-for-org)
          (eshell-mode . chamomile/corfu-for-eshell))
   :custom
   ;; Preserve default corfu-continue-commands so repeated C-n/C-p keeps the popup open.
-  ;; Keep automatic popups off by default; Eglot, Elisp, scratch, and Eshell enable them locally.
+  ;; Keep automatic popups off by default; Eglot, Elisp, scratch, Org, and Eshell enable them locally.
   (corfu-auto nil)
   (corfu-preselect 'prompt) ; Do not auto-select the first candidate
   (corfu-auto-delay 0.2)

@@ -14,3 +14,4 @@ smex-items
 package-quickstart.el
 *.elc
 .yas-compiled-snippets.el
+AGENTS.md
