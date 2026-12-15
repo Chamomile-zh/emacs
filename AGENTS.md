@@ -25,7 +25,7 @@
 ├── init.el              # 入口：只 require 各模块
 ├── custom.el            # Custom 自动生成（gitignored），由 init-packages 加载
 ├── AGENTS.md            # 本文件
-├── README.md            # 旧版说明（可能过时）
+├── README.org           # 英文项目说明（配置思路与安装方式）
 ├── lisp/                # 配置模块 init-*.el（见 §5）
 ├── assets/              # 静态资源（如 Tomoyo.png，dashboard logo）
 ├── snippets/            # Curated local Yasnippet templates, personal additions and usage notes
@@ -68,17 +68,18 @@
 | `init-session.el` | 命名会话的手动保存、恢复、更新与删除 | 内置 desktop，按需加载；`C-c s s/l/u/d`；数据在 `cache/sessions/` |
 | `init-ui.el` | 主题、字体、状态栏、Git 行数统计、Which-Key 英文前缀、行号、Dashboard | doom-themes + doom-modeline + dashboard + which-key |
 | `init-editor.el` | Undo、保存与退出、基础编辑、Yasnippet、多光标、尾随空格、Elisp、PDF/EPUB 阅读 | `C-c c s/n/w`、`C-c m l/a/n/p`、`C-,`、`emureader` |
-| `init-navigation.el` | Vertico/Consult、Git、Ace Window、Eshell 抽屉、项目管理、FFAP/rgrep | `C-c f o/i/l/r/g/f`、`C-c p p/a/d`、`C-c e` |
+| `init-navigation.el` | Vertico/Orderless/Marginalia/Consult、Git、Ace Window/Winner、Eshell 抽屉、项目管理、FFAP/rgrep | `C-c f o/i/l/r/g/f`、`C-c p p/a/d`、`C-c e`、`C-c <left>/<right>` |
 | `init-dired.el` | Dired、Wdired、Material SVG 图标、外部打开、Git 忽略项变暗、Image Dired | 按需加载；缩略图数据在 `cache/image-dired/` |
 | `init-languages.el` | 各语言主模式、编译 F5/F6 与 `C-c c c/r` | `chamomile/compile-context` 按语言预填构建命令 |
-| `init-lsp.el` | Eglot、Flymake、Corfu、Cape 与 Snippet 合并补全 | `chamomile/eglot-local-servers`；`C-c c f/d/D`；`eglot-autoshutdown` |
+| `init-lsp.el` | Eglot、Flymake、Corfu、Cape 与 Snippet 合并补全 | `chamomile/eglot-local-servers`；`C-c c a/R/f/o/i/t/h/I/q/d/D`；`eglot-autoshutdown` |
 | `init-org.el` | Org 核心、org-modern 美化、agenda/capture/clock、cliplink | 统一前缀 `C-c o a/c/j/l/t/h`；目录 `~/org/`；Capture 模板 p/K/t/d/m/w |
 
 ### 快捷键前缀约定（联想记忆，Which-Key 集中配置于 `init-ui.el`）
 
 新增用户快捷键时优先归入对应前缀并同步更新 `init-ui.el` 的 `which-key-add-key-based-replacements`（前缀组标签以 `+` 开头）：
 
-- `C-c c` (`+Code`)：`f` 格式化、`d`/`D` buffer/project 诊断、`c`/`r` 编译/重编译、`w` 清理尾空格、`s`/`n` 插入/新建 snippet
+- `C-c c` (`+Code`)：`a` 代码操作、`R` 重命名、`f` 格式化、`o` 整理导入、`i` 查实现、`t` 查类型定义、`h` 悬停文档、`I` 切换 inlay hints、`q` 重连 LSP、`d`/`D` buffer/project 诊断、`c`/`r` 编译/重编译、`w` 清理尾空格、`s`/`n` 插入/新建 snippet
+- `C-c <left>` / `C-c <right>` (`winner undo/redo`)：撤回/重做窗口布局
 - `C-c e` (`toggle eshell`)：开关底部 Eshell 抽屉
 - `C-c f` (`+Find`)：`o` 打开光标处文件/头文件、`i` imenu、`l` 搜当前行、`r` ripgrep、`g` rgrep 选区、`f` 找文件
 - `C-c m` (`+Multi-cursor`)：`l`/`a`/`n`/`p` 多光标入口（同时保留 `C->`/`C-<`/`C-S-c C-S-c`/`C-c C-<` 及 `mc/keymap` 内的 `C-c C-s`/`C-c C-d`）

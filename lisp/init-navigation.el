@@ -1,6 +1,6 @@
 ;;; init-navigation.el --- Completion, search, Git, windows, Eshell, and projects -*- lexical-binding: t; -*-
 
-;;;; Minibuffer completion and search (Vertico, Savehist, and Consult)
+;;;; Minibuffer completion and search (Vertico, Orderless, Marginalia, Savehist, and Consult)
 
 ;; Vertico: vertical completion UI for C-x C-f, C-x b, M-x, and all completing-read prompts.
 ;; This global UI must start immediately; C-n / C-p navigates candidates.
@@ -26,11 +26,23 @@
   :init
   (savehist-mode 1))
 
-;; Use flex matching globally, partial-completion for file paths, and case-insensitive lookup.
-(setq completion-styles '(flex basic)
-      completion-category-overrides '((file (styles partial-completion)))
-      read-file-name-completion-ignore-case t
-      read-buffer-completion-ignore-case t)
+;; Orderless: space-separated out-of-order matching across minibuffer and Corfu.
+;; Keep basic + partial-completion for file paths so Tramp and path expansion stay reliable.
+(use-package orderless
+  :defer t
+  :init
+  (setq completion-styles '(orderless basic)
+        completion-category-defaults nil
+        completion-category-overrides '((file (styles basic partial-completion)))
+        read-file-name-completion-ignore-case t
+        read-buffer-completion-ignore-case t))
+
+;; Marginalia: show rich candidate annotations in the minibuffer (docstrings, modes, file metadata).
+;; Enable via after-init-hook to keep it off the synchronous startup path.
+(use-package marginalia
+  :hook (after-init . marginalia-mode)
+  :bind (:map minibuffer-local-map
+              ("M-A" . marginalia-cycle)))
 
 ;; Consult: enhanced buffer switching, symbol jump, and search.
 ;; Provides classic C-x / M-g / M-s bindings alongside the mnemonic C-c f Find prefix.
@@ -86,7 +98,7 @@
   ;; Refresh gutter indicators whenever Magit updates repository state.
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 
-;;;; Window management (Ace Window)
+;;;; Window management (Ace Window and Winner)
 
 (defun chamomile/aw-kill-buffer-and-window (window)
   "Kill the buffer displayed in WINDOW and delete WINDOW."
@@ -143,6 +155,14 @@
                '(?w window-swap-states))
   :custom-face
   (aw-leading-char-face ((t (:foreground "#dc322f" :height 3.0 :weight bold)))))
+
+;; Winner: undo and redo window layout changes with C-c <left> and C-c <right>.
+;; Defer by one idle second to keep initialization off the startup path.
+(use-package winner
+  :ensure nil
+  :defer 1
+  :config
+  (winner-mode 1))
 
 ;;;; Eshell
 

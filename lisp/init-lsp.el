@@ -34,7 +34,15 @@
   :ensure nil
   :commands eglot-ensure
   :bind (:map eglot-mode-map
-              ("C-c c f" . eglot-format-buffer))
+              ("C-c c a" . eglot-code-actions)
+              ("C-c c R" . eglot-rename)
+              ("C-c c f" . eglot-format-buffer)
+              ("C-c c o" . eglot-code-action-organize-imports)
+              ("C-c c i" . eglot-find-implementation)
+              ("C-c c t" . eglot-find-typeDefinition)
+              ("C-c c h" . eldoc-doc-buffer)
+              ("C-c c I" . eglot-inlay-hints-mode)
+              ("C-c c q" . eglot-reconnect))
   :init
   (dolist (entry chamomile/eglot-local-servers)
     (dolist (mode (cdr entry))

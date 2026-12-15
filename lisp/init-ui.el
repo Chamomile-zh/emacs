@@ -117,9 +117,17 @@
   (setq which-key-idle-delay 0.5)
   :config
   (which-key-add-key-based-replacements
-    ;; Code: LSP formatting, diagnostics, build, whitespace, and snippets.
+    ;; Code: LSP actions, diagnostics, build, whitespace, and snippets.
     "C-c c"   "+Code"
+    "C-c c a" "code actions"
+    "C-c c R" "rename symbol"
     "C-c c f" "format buffer"
+    "C-c c o" "organize imports"
+    "C-c c i" "find implementation"
+    "C-c c t" "find type definition"
+    "C-c c h" "hover docs"
+    "C-c c I" "toggle inlay hints"
+    "C-c c q" "reconnect server"
     "C-c c d" "buffer diagnostics"
     "C-c c D" "project diagnostics"
     "C-c c c" "compile"
@@ -127,6 +135,9 @@
     "C-c c w" "clean trailing whitespace"
     "C-c c s" "insert snippet"
     "C-c c n" "new snippet"
+    ;; Window layout history (Winner).
+    "C-c <left>"  "winner undo"
+    "C-c <right>" "winner redo"
     ;; Eshell: quick bottom drawer toggle.
     "C-c e"   "toggle eshell"
     ;; Find: open paths/headers, jump to symbols, and search text or files.

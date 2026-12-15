@@ -1,0 +1,63 @@
+#+TITLE: Chamomile Emacs
+
+A personal GNU Emacs configuration designed around restraint, fast startup, lazy loading, and Emacs built-in features.
+
+* Configuration Philosophy
+
+- *Built-in first*: Prefer modern Emacs core packages (=eglot=, =flymake=, =project.el=, =dired=, =desktop=, =which-key=, =winner=, =eshell=, =org=) over heavy frameworks. Small standalone modes such as =simpcc-mode= are vendored under =vendor/=.
+- *Lazy loading everywhere*: Packages are declared with =use-package= and loaded on demand via file modes, hooks, commands, or idle timers. Only essential startup components (theme, dashboard, minibuffer UI, and lightweight persistence) initialize eagerly.
+- *Fast startup*: =early-init.el= raises the GC threshold during startup, increases IPC read size for LSP, enables =package-quickstart=, and installs a persistent =load-path= filter (=chamomile/lpf=).
+- *Clean repository hygiene*: All generated state—histories, auto-saves, named sessions, thumbnails, TRAMP cache, native-comp output, and quickstart files—is redirected into =cache/= (gitignored), keeping the configuration root clean.
+- *Self-documenting ergonomics*: Custom commands are organized under consistent mnemonic prefixes and surfaced interactively via built-in =which-key=, so you do not need to memorize a separate keybinding manual.
+
+* Layout
+
+#+begin_example
+~/.config/emacs/
+├── early-init.el   # Pre-init tuning, cache redirection, load-path filter, quickstart, initial frame
+├── init.el         # Module load order entry point
+├── lisp/           # Modular configuration (init-*.el)
+├── snippets/       # Curated local Yasnippet templates
+├── vendor/         # Vendored single-file packages (e.g. simpcc-mode)
+├── assets/         # Static assets (dashboard banner)
+└── cache/          # Runtime data, sessions, and caches (gitignored)
+#+end_example
+
+Each module in =lisp/= owns a single concern:
+
+- =init-packages.el=: Package archives (GNU ELPA & MELPA), =custom.el= isolation, and =use-package= defaults.
+- =init-session.el=: Manual named desktop snapshots (files, frames, and window layouts).
+- =init-ui.el=: Theme, GUI fonts, modeline with Git diff stats, =which-key= prefix labels, line numbers, and dashboard.
+- =init-editor.el=: Editing defaults, undo tree (=vundo=), snippets, multiple cursors, trailing whitespace, and document reading (=emureader=).
+- =init-navigation.el=: Minibuffer completion (=vertico=, =orderless=, =marginalia=, =consult=), Git (=magit=, =diff-hl=), windows (=ace-window=, =winner=), =eshell=, projects, and file lookup.
+- =init-dired.el=: Dired/Wdired workflow, SVG icons, external file opening, Git-ignored dimming, and image thumbnails.
+- =init-languages.el=: Language major modes and context-aware project compilation.
+- =init-lsp.el=: On-demand =eglot= connections, =flymake= diagnostics, and =corfu= / =cape= completion.
+- =init-org.el=: Org mode, =org-modern= styling, agenda, capture, clocking, and clipboard link helpers.
+
+* Installation
+
+** Requirements
+
+- GNU Emacs 31.1 or newer (native compilation and SVG support recommended).
+
+** Setup
+
+1. Back up any existing =~/.emacs.d= or =~/.config/emacs= directory.
+2. Clone this repository into =~/.config/emacs=:
+
+   #+begin_src sh
+   git clone https://github.com/Chamomile-zh/emacs.git ~/.config/emacs
+   #+end_src
+
+3. Launch Emacs. Missing packages are installed automatically from GNU ELPA and MELPA via =use-package=. After the initial install completes, restart Emacs so =cache/package-quickstart.el= takes full effect.
+
+** Optional Dependencies
+
+Install only the external tools you actually use (Arch Linux package names shown as examples):
+
+- *Fonts*: =Ioskeley Mono= (code) and =Noto Sans CJK SC= (CJK fallback).
+- *Language servers* (auto-detected on =PATH=): =clangd=, =rust-analyzer=, =zls=, =typescript-language-server=, =lua-language-server=, =bash-language-server=.
+- *Search & build*: =ripgrep=, plus language toolchains (=gcc=/=clang=, =cmake=, =make=, =cargo=, =zig=, =go=).
+- *Dired extras*: =xdg-utils= (external open) and =imagemagick= (image thumbnails).
+- *PDF / EPUB reading*: install =libmupdf=, then run =M-x emureader-build= once inside Emacs to compile the native module.
