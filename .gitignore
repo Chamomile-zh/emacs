@@ -9,3 +9,11 @@
 !.github/FUNDING.yml
 !.github/workflows/ci.yml
 !.LICENSE
+
+# Personal configuration (tracked on personal branch)
+!pre-early-init.el
+!post-early-init.el
+!pre-init.el
+!post-init.el
+!lisp/
+!lisp/*.el
