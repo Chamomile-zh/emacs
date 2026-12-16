@@ -11,6 +11,7 @@
 !.LICENSE
 
 # Personal configuration (tracked on personal branch)
+!README.org
 !pre-early-init.el
 !post-early-init.el
 !pre-init.el

@@ -1,0 +1,161 @@
+#+TITLE: Personal Emacs Configuration (minimal-emacs.d)
+#+AUTHOR: Chamomile-zh
+#+OPTIONS: toc:2 num:nil
+
+基于 [[https://github.com/jamescherti/minimal-emacs.d][minimal-emacs.d]] 构建的模块化 Emacs 配置（维护于 [[https://github.com/Chamomile-zh/emacs][Chamomile-zh/emacs]] 的 =minimal-emacs= 分支）。
+
+* 目录结构
+
+本配置遵循 =minimal-emacs.d= 的设计原则：**绝不修改上游的 =early-init.el= 与 =init.el=**，所有个人配置均放在扩展入口与 =lisp/= 模块中，同时将插件下载目录与运行时缓存彻底分离：
+
+#+begin_src text
+~/.config/emacs/
+├── early-init.el          # [上游] minimal-emacs.d 早期初始化（勿改）
+├── init.el                # [上游] minimal-emacs.d 主初始化（勿改）
+├── pre-early-init.el      # 目录隔离：cache/ 放运行缓存，var/elpa/ 放下载的包
+├── post-init.el           # 模块化配置入口
+├── README.org             # 本说明文档
+├── lisp/
+│   ├── init-base.el       # 基础编辑、窗口导航、Dired、Eshell 弹窗、行移动/多光标
+│   ├── init-ui.el         # Zenburn 主题、字体（含中文字体回退）、行号、图标、mood-line
+│   ├── init-completion.el # Vertico + Orderless + Marginalia + Consult + Embark + Corfu + Cape
+│   └── init-lsp.el        # Eglot 多语言 LSP（C/C++/Python/Lua/Bash/Zig/Rust）+ Flymake + Ruff
+├── var/elpa/              # [Git 忽略] package.el 下载的第三方插件
+├── cache/                 # [Git 忽略] 运行时缓存（eln-cache/history/recentf/autosave/saveplace 等）
+└── custom.el              # [Git 忽略] Emacs Custom 自动生成的文件
+#+end_src
+
+* 一键恢复（新机器部署）
+
+** 1. 克隆配置并关联上游
+
+#+begin_src bash
+git clone -b minimal-emacs https://github.com/Chamomile-zh/emacs.git ~/.config/emacs
+cd ~/.config/emacs
+git remote add upstream https://github.com/jamescherti/minimal-emacs.d.git
+#+end_src
+
+** 2. 启动 Emacs 自动安装插件
+
+直接运行 =emacs=，=use-package= 会自动从 ELPA / NonGNU ELPA / MELPA 下载全部所需插件到 =var/elpa/=，并自动完成编译（产物存放在 =cache/eln-cache/=）。
+
+首次进入图形界面若图标显示为方框，可在 Emacs 中执行一次：
+
+#+begin_src text
+M-x nerd-icons-install-fonts
+#+end_src
+
+** 3. 可选外部工具依赖
+
+按你实际使用的语言和检索功能安装对应的系统工具即可：
+
+| 用途 | 工具 |
+|------+------|
+| 项目全文搜索 (=M-s r=) | =ripgrep= (=rg=) |
+| C / C++ LSP | =clangd= |
+| Python LSP & Lint / 格式化 | =ty=、=ruff=（可选安装 =rass= 同时复用两者） |
+| Lua LSP | =lua-language-server= |
+| Bash / Shell LSP | =bash-language-server= |
+| Zig LSP | =zls= |
+| Rust LSP | =rust-analyzer= |
+| 字体（可选） | Ioskeley Mono / Maple Mono NF CN / Iosevka / JetBrains Mono + LXGW WenKai GB Screen / Noto Sans CJK SC |
+
+* 同步上游 minimal-emacs.d 更新
+
+** 常规同步流程
+
+#+begin_src bash
+cd ~/.config/emacs
+
+# 1. 拉取上游最新提交
+git fetch upstream
+
+# 2. 合并到当前 minimal-emacs 分支（或改用 git rebase upstream/main）
+git merge upstream/main
+
+# 3. 推送到自己的仓库
+git push origin minimal-emacs
+#+end_src
+
+#+begin_quote
+*提示*：如果原仓库是通过 =--depth 1= 浅克隆的，首次拉取或合并时若提示缺少公共历史，先执行一次 =git fetch --unshallow upstream= 补全上游历史即可。
+#+end_quote
+
+** 冲突处理原则
+
+- 由于我们从未修改 =early-init.el= 和 =init.el=，绝大多数更新会直接零冲突合并。
+- 唯一可能发生轻微冲突的文件是 =.gitignore=：合并时保留上游变更，并确保文件末尾仍保留个人白名单即可：
+
+#+begin_src gitignore
+!README.org
+!pre-early-init.el
+!post-early-init.el
+!pre-init.el
+!post-init.el
+!lisp/
+!lisp/*.el
+#+end_src
+
+* 日常维护
+
+** 1. 修改与提交个人配置
+
+- 尽量将配置按职责归类到 =lisp/init-*.el= 中；如新增模块（例如 =lisp/init-treesit.el=），在 =post-init.el= 中取消注释或添加 =(require 'init-xxx)= 即可。
+- 提交并推送变更：
+
+#+begin_src bash
+cd ~/.config/emacs
+git status
+git add .
+git commit -m "Describe your change"
+git push
+#+end_src
+
+** 2. 升级第三方插件
+
+在 Emacs 中运行：
+
+- 一键升级全部已安装插件：=M-x package-upgrade-all=
+- 清理不再需要的旧依赖：=M-x package-autoremove=
+- 手动刷新包列表：=M-x package-refresh-contents=
+
+** 3. 清理缓存或重置插件
+
+因为配置、插件、缓存已物理分离，维护非常简单：
+
+- *清空运行缓存*（不丢配置、不重下插件）：
+  #+begin_src bash
+  rm -rf ~/.config/emacs/cache/*
+  #+end_src
+- *重装全部插件*（例如升级大版本 Emacs 后）：
+  #+begin_src bash
+  rm -rf ~/.config/emacs/var/elpa ~/.config/emacs/cache/eln-cache
+  #+end_src
+  然后重新启动 Emacs 即可自动重新安装和编译。
+
+** 4. 排查启动报错
+
+如果修改配置后启动异常，在终端运行以下命令查看完整调用栈：
+
+#+begin_src bash
+emacs --debug-init
+#+end_src
+
+* 常用快捷键速查
+
+| 分类 | 快捷键 | 功能 |
+|------+--------+------|
+| 编辑 | =M-<up>= / =M-<down>= | 上下移动当前行或选区 (=move-text=) |
+| 编辑 | =C->= / =C-<= / =C-c C-<= | 多光标选择 (=multiple-cursors=) |
+| 编辑 | =C-c w= | 清理当前 Buffer 行尾空白 |
+| 窗口 | =Shift + 方向键= | 方向切换窗口 (=windmove=) |
+| 窗口 | =C-c <left>= / =C-c <right>= | 撤销 / 重做窗口布局 (=winner-mode=) |
+| 终端 | =C-c e= | 开关底部 30% 高度 Eshell 侧边窗口 |
+| 切换与检索 | =C-x b= / =C-x p b= / =C-x C-b= | Consult 切换 Buffer / 项目 Buffer / Ibuffer |
+| 切换与检索 | =M-s l= / =M-s r= / =M-s f= | 当前 Buffer 搜索 / Ripgrep 全文搜索 / 查找文件 |
+| 切换与检索 | =M-g g= / =M-g i= / =M-g o= | 跳转行号 / 符号大纲 (Imenu) / 标题大纲 |
+| 上下文菜单 | =C-.= / =C-;= / =C-h B= | Embark 动作菜单 / DWIM / 快捷键搜索 |
+| LSP (=eglot=) | =C-c l r= / =C-c l a= / =C-c l f= | 重命名 / Code Actions / 格式化 |
+| LSP (=eglot=) | =C-c l h= / =C-c l d= / =C-c l R= / =C-c l q= | 开关 Inlay Hints / 完整文档 / 重连 / 关闭 Server |
+| Python | =C-c l F= | 使用 =ruff format= 格式化当前 Buffer |
+| 诊断 (=flymake=) | =M-n= / =M-p= / =C-c l e= / =C-c l v= | 下一个错误 / 上一个错误 / 诊断列表 / 开关行尾诊断 |
