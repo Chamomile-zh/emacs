@@ -45,11 +45,9 @@ Each module in =lisp/= owns a single concern:
 
 1. Back up any existing =~/.emacs.d= or =~/.config/emacs= directory.
 2. Clone this repository into =~/.config/emacs=:
-
    #+begin_src sh
    git clone https://github.com/Chamomile-zh/emacs.git ~/.config/emacs
    #+end_src
-
 3. Launch Emacs. Missing packages are installed automatically from GNU ELPA and MELPA via =use-package=. After the initial install completes, restart Emacs so =cache/package-quickstart.el= takes full effect.
 
 ** Optional Dependencies

@@ -33,6 +33,7 @@
         org-outline-path-complete-in-steps nil
         ;; Editing behavior and appearance.
         org-return-follows-link t
+        org-pretty-entities t
         org-hide-emphasis-markers t
         org-special-ctrl-a/e t
         org-M-RET-may-split-line '((default . nil))
@@ -182,6 +183,17 @@
                (concat "* TODO " url "\n  [[" url "]]"))))))
 
 (keymap-global-set "C-c o t" #'chamomile/cliplink-task)
+
+;; Preload Org and org-modern in the background after Emacs is idle post-startup.
+(add-hook 'emacs-startup-hook
+          (lambda ()
+            (run-with-idle-timer
+             2 nil
+             (lambda ()
+               (let ((inhibit-message t))
+                 (require 'org nil t)
+                 (require 'org-modern nil t))))))
+
 
 (provide 'init-org)
 ;;; init-org.el ends here

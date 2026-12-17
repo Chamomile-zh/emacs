@@ -111,6 +111,12 @@
          ("C-c C-s"     . mc/skip-to-next-like-this)
          ("C-c C-d"     . mc/unmark-next-like-this)))
 
+(use-package move-text
+  :bind
+  (("M-p" . move-text-up)
+   ("M-n" . move-text-down)))
+
+
 ;; Built-in line duplication: preserve the column on the first new line.
 ;; A numeric prefix argument controls how many copies C-, inserts.
 (use-package misc
@@ -141,8 +147,15 @@
 
 ;;;; Emacs Lisp editing
 
+(defun chamomile/sync-elisp-flymake-load-path ()
+  "Expose the active `load-path' to Elisp Flymake byte-compilation."
+  (setq elisp-flymake-byte-compile-load-path (cons "./" load-path)))
+
+(add-hook 'emacs-startup-hook #'chamomile/sync-elisp-flymake-load-path)
+
 ;; C-c C-j: evaluate the preceding expression and insert its value in Emacs Lisp buffers.
 (with-eval-after-load 'elisp-mode
+  (chamomile/sync-elisp-flymake-load-path)
   (keymap-set emacs-lisp-mode-map "C-c C-j" #'eval-print-last-sexp))
 
 ;;;; Document reading (PDF / EPUB)
