@@ -30,6 +30,14 @@
       (when (and entry (executable-find (car entry)))
         (eglot-ensure)))))
 
+(defun chamomile/simpcc-disable-eglot-on-type-formatting ()
+  "Disable Eglot on-type formatting in Simple CC buffers.
+Prevents clangd from stripping blank-line indentation and jumping point to `}'."
+  (setq-local eglot-ignored-server-capabilities
+              (cons :documentOnTypeFormattingProvider
+                    (remq :documentOnTypeFormattingProvider
+                          (bound-and-true-p eglot-ignored-server-capabilities)))))
+
 (use-package eglot
   :ensure nil
   :commands eglot-ensure
@@ -44,6 +52,7 @@
               ("C-c c I" . eglot-inlay-hints-mode)
               ("C-c c q" . eglot-reconnect))
   :init
+  (add-hook 'simpcc-mode-hook #'chamomile/simpcc-disable-eglot-on-type-formatting)
   (dolist (entry chamomile/eglot-local-servers)
     (dolist (mode (cdr entry))
       (add-hook (intern (format "%s-hook" mode)) #'chamomile/eglot-ensure-local)))

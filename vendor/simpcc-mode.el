@@ -1,48 +1,15 @@
-;;; simpcc-mode.el --- Simple C++ mode -*- lexical-binding: t; -*-
-
-;; Copyright (C) 2026 zhaodaniu
-
-;; Author: zhaodaniu <zhaodaniu1@gmail.com>
-;; Homepage: https://github.com/zHaOdANiuu/simpcc-mode
-;; Version: 1.0.0
-;; Package-Requires: ((emacs "28.1"))
-;; Keywords: simpcc-mode, simple, fast
-
-;; This file is not part of GNU Emacs.
-
-;; This program is free software; you can redistribute it and/or modify
-;; it under the terms of the GNU General Public License as published by
-;; the Free Software Foundation, either version 3 of the License, or
-;; (at your option) any later version.
-;;
-;; This program is distributed in the hope that it will be useful,
-;; but WITHOUT ANY WARRANTY; without even the implied warranty of
-;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-;; GNU General Public License for more details.
-;;
-;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
-;;; Commentary:
-
-;; Simplae C++ mode.
-;;
-;; Enable with:
-;;
-;;   (require 'simpcc-mode)
-;;   (simpcc-mode)
-;;
-;; Customize with `M-x customize-group RET simpcc-mode RET'.
+;;; simpcc-mode.el --- Simple C/C++ mode -*- lexical-binding: t; -*-
 
 ;;; Code:
 
 (defgroup simpcc-mode nil
-  "Simplae CC mode group."
-  :prefix "simpcc-mode")
+  "Simple CC mode group."
+  :prefix "simpcc-mode"
+  :group 'languages)
 
 (defcustom simpcc-indent-width 2
-  "simpcc indent width."
-  :type 'number
+  "Indentation width in spaces for `simpcc-mode'."
+  :type 'integer
   :group 'simpcc-mode)
 
 (defcustom simpcc-mode-syntax-table
@@ -61,7 +28,8 @@
     (modify-syntax-entry ?- "." table)
     (modify-syntax-entry ?= "." table)
     table)
-  "Simplae CC syntax table."
+  "Syntax table for `simpcc-mode'."
+  :type 'sexp
   :group 'simpcc-mode)
 
 (defcustom simpcc-types
@@ -76,6 +44,7 @@
     "intptr_t" "uintptr_t" "ptrdiff_t"
     "va_list")
   "Simple CC base type list."
+  :type '(repeat string)
   :group 'simpcc-mode)
 
 (defcustom simpcc-keywords
@@ -99,6 +68,7 @@
     "namespace" "asm" "static_assert" "reflexpr" "synchronized" "atomic_cancel"
     "atomic_commit" "atomic_noexcept")
   "Simple CC keywords."
+  :type '(repeat string)
   :group 'simpcc-mode)
 
 (defcustom simpcc-constant
@@ -107,11 +77,11 @@
     ;; GNU
     "__GNUC__" "__FUNCTION__" "__PRETTY_FUNCTION__" "__func__"
 
-    ;; std
+    ;; Standard
     "__LINE__" "__FILE__" "__DATE__" "__TIME__"
     "__STDC__" "__STDC_VERSION__" "__STDC_HOSTED__"
 
-    ;; c99
+    ;; C99
     "__STDC_ISO_10646__"
     "__STDC_IEC_559_COMPLEX__"
     "__STDC_MB_MIGHT_NEQ_WC__"
@@ -128,7 +98,8 @@
     "SIZE_MAX"
     "WCHAR_MIN" "WCHAR_MAX"
     "WINT_MIN" "WINT_MAX")
-  "Simple CC constant."
+  "Simple CC constants."
+  :type '(repeat string)
   :group 'simpcc-mode)
 
 (defcustom simpcc-font-lock-keywords
@@ -136,92 +107,147 @@
     ("# *[#a-zA-Z0-9_]+" . font-lock-preprocessor-face)
     ("# *include\\(?:_next\\)?\\s-+\\(\\(<\\|\"\\).*\\(>\\|\"\\)\\)" . (1 font-lock-string-face))
     ("\\_<defined\\_>" . font-lock-preprocessor-face)
-    ;; 0 / 123
-    ("\\_<\\(?:0[xX][0-9a-fA-F']+\\|0[bB][01']+\\|0[0-7']+\\|[0-9][0-9']*\\(?:\\.[0-9']*\\)?\\(?:[eE][+-]?[0-9']+\\)?[uUlLfFzZ]*\\)\\_>"
+    ;; Numeric literals including C++14 digit separators
+    ("\\_<\\(?:0[xX][0-9a-fA-F']+\\|0[bB][01']+\\|0[0-7']+\\|[0-9][0-9']*\\(?:\\.[0-9']*\\)?\\(?:[eEpP][+-]?[0-9']+\\)?[uUlLfFzZ]*\\)\\_>"
      . font-lock-constant-face)
-    ;; [[nodiscard]] [[deprecated]]
+    ;; C++ attributes: [[nodiscard]] [[deprecated]]
     ("\\[\\[[ \t]*\\([A-Za-z_][A-Za-z0-9_]*\\)" (1 font-lock-builtin-face))
-    ;; c++ 26
+    ;; C++26 reflection tokens
     ("\\(\\^\\^\\|\\[:\\)" . font-lock-builtin-face)
     (":\\]" . font-lock-builtin-face)
     (,(regexp-opt simpcc-keywords 'symbols) . font-lock-keyword-face)
     (,(regexp-opt simpcc-types 'symbols) . font-lock-type-face)
     (,(regexp-opt simpcc-constant 'symbols) . font-lock-constant-face)
     (,(regexp-opt '("__attribute__" "__declspec") 'symbols) . font-lock-constant-face))
-  "Simplea CC face lock list."
+  "Font-lock keywords for `simpcc-mode'."
+  :type 'sexp
   :group 'simpcc-mode)
 
+(defconst simpcc-imenu-generic-expression
+  '(("Namespace" "^[ \t]*namespace[ \t]+\\([A-Za-z_][A-Za-z0-9_:]*\\)" 1)
+    ("Type" "^[ \t]*\\(?:class\\|struct\\|union\\|enum\\(?:[ \t]+class\\)?\\)[ \t]+\\([A-Za-z_][A-Za-z0-9_]*\\)[ \t]*\\(?:[:{]\\|$\\)" 1)
+    ("Function" "^[ \t]*\\(?:[A-Za-z_][A-Za-z0-9_:*&<> \t]+?[ \t*&]+\\)\\([A-Za-z_~][A-Za-z0-9_:~]*\\)[ \t]*([^;]*)[ \t]*\\(?:const\\|noexcept\\|override\\|final\\|->[^;{]+\\|[ \t]\\)*{" 1))
+  "Lightweight Imenu patterns used when no LSP server is attached.")
+
+(defun simpcc--syntax-propertize (start end)
+  "Mark C++14 numeric digit separators between START and END as punctuation.
+Character literals such as \\='a\\=', L\\='a\\=', and u8\\='a\\=' are preserved."
+  (goto-char start)
+  (while (re-search-forward
+          "\\_<\\(?:0[xX][0-9A-Fa-f']+\\|0[bB][01']+\\|[0-9][0-9']*\\(?:\\.[0-9']*\\)?\\(?:[eEpP][+-]?[0-9']+\\)?\\)"
+          end t)
+    (let ((lit-start (match-beginning 0))
+          (lit-end (match-end 0)))
+      (save-excursion
+        (goto-char lit-start)
+        (while (search-forward "'" lit-end t)
+          (let ((pos (1- (point))))
+            (when (and (> pos lit-start)
+                       (< (point) lit-end)
+                       (memq (char-syntax (char-before pos)) '(?w ?_))
+                       (memq (char-syntax (char-after (point))) '(?w ?_)))
+              (put-text-property pos (point)
+                                 'syntax-table (string-to-syntax ".")))))))))
+
+(defun simpcc--line-code-end ()
+  "Return the end position of code on the current line, ignoring trailing comments."
+  (save-excursion
+    (let ((bol (line-beginning-position))
+          (eol (line-end-position)))
+      (goto-char eol)
+      (let ((ppss (syntax-ppss eol)))
+        (when (nth 4 ppss)
+          (goto-char (max bol (nth 8 ppss)))))
+      (while (and (> (point) bol)
+                  (or (not (zerop (skip-chars-backward " \t" bol)))
+                      (and (>= (- (point) bol) 2)
+                           (eq (char-before) ?/)
+                           (eq (char-before (1- (point))) ?*)
+                           (let ((pos (point)))
+                             (and (forward-comment -1)
+                                  (if (< (point) bol)
+                                      (progn (goto-char bol) nil)
+                                    (< (point) pos)))))))
+        nil)
+      (point))))
+
+(defun simpcc--prev-line-continuation-indent ()
+  "Return continuation indentation from the previous line, or nil if none applies."
+  (save-excursion
+    (when (zerop (forward-line -1))
+      (back-to-indentation)
+      (let* ((code-start (point))
+             (code-end (simpcc--line-code-end)))
+        (when (> code-end code-start)
+          (let ((code (buffer-substring-no-properties code-start code-end))
+                (last-char (char-before code-end))
+                (prev-indent (current-indentation)))
+            ;; Completed statements and block boundaries do not continue onto the next line.
+            (unless (memq last-char '(?\; ?\{ ?\} ?\:))
+              (cond
+               ((eq last-char ?\()
+                (+ prev-indent simpcc-indent-width))
+               ((string-match-p "\\`return\\_>" code)
+                (if (eq last-char ?=)
+                    (+ prev-indent simpcc-indent-width)
+                  (forward-word 1)
+                  (skip-chars-forward " \t")
+                  (current-column)))
+               ((string-match-p "\\`\\(?:if\\|else\\|while\\|for\\)\\_>" code)
+                (+ prev-indent simpcc-indent-width))
+               ((memq last-char '(?= ?+ ?- ?* ?/ ?& ?| ??))
+                (+ prev-indent simpcc-indent-width))))))))))
+
 (defun simpcc--proper-indentation (parse-status)
-  "Simple CC format function.
-Argument PARSE-STATUS is current syntax context."
-  (let (;; (depth         (nth 0 parse-status)) ; Depth in parens
-        (paren-start      (nth 1 parse-status)) ; Start position of the outermost list containing point
-        ;; (in-string     (nth 3 parse-status)) ; Non-nil if inside a string (usually the string's terminating char)
-        (in-comment       (nth 4 parse-status)) ; Non-nil if inside a comment
-        ;; (after-quote   (nth 5 parse-status)) ; Non-nil if point is right after a quote character (t or nil)
-        ;; (comment-style (nth 7 parse-status)) ; Style of the current comment (nil / 1 / 2 / syntax-table)
-        (str-or-cmt-pos   (nth 8 parse-status)) ; Start position of the string or comment
-        ;; (open-parens   (nth 9 parse-status)) ; List of open paren positions, outermost first
-        )
+  "Compute the indentation column for the current line given PARSE-STATUS."
+  (let ((paren-start    (nth 1 parse-status))
+        (in-comment     (nth 4 parse-status))
+        (str-or-cmt-pos (nth 8 parse-status)))
     (save-excursion
       (back-to-indentation)
       (cond
-       ((looking-at-p "[ \t]*#")
+       ;; Preprocessor directives start at the first column.
+       ((looking-at-p "#")
         (prog-first-column))
 
-       ((or in-comment (looking-at-p "/\\*"))
-        (if (or (looking-at-p "$") (looking-at-p "\\*"))
-            (1+ (save-excursion
-                  (goto-char str-or-cmt-pos)
-                  (current-column)))
-          (current-indentation)))
+       ;; Lines inside an already-open /* ... */ block comment.
+       ((and in-comment str-or-cmt-pos)
+        (let ((cmt-col (save-excursion
+                         (goto-char str-or-cmt-pos)
+                         (current-column))))
+          (if (or (looking-at-p "$") (looking-at-p "\\*"))
+              (1+ cmt-col)
+            (+ cmt-col 2))))
 
-       ((looking-at-p "[|&+*/-]")
-        (current-column))
-
+       ;; Closing delimiters align with the line of their opening delimiter.
        ((looking-at-p "[]})]")
         (if (not paren-start)
             (prog-first-column)
           (goto-char paren-start)
           (back-to-indentation)
-          (+ (current-column)
-             (if (looking-at-p "[|&+*/-]") simpcc-indent-width 0))))
+          (current-column)))
 
-       ((save-excursion
-          (forward-line -1)
-          (or
-           (eq (char-after (1- (line-end-position))) ?\()
-           (eq (char-after (1- (line-end-position))) ?\=)
-           (looking-at-p ".*[|&+*/-]$")
-           (looking-at-p "[ \t]*return\\_>")
-           (looking-at-p "[ \t]*\\(?:if\\|else\\|while\\|for\\)\\_>")))
-        (save-excursion
-          (forward-line -1)
-          (back-to-indentation)
-          (let ((end (char-after (1- (line-end-position)))))
-            (if (or (eq end ?\()
-                    (looking-at-p "\\(?:if\\|else\\|while\\|for\\)\\_>"))
-                (+ (current-indentation) simpcc-indent-width)
-              (if (not (looking-at-p "return\\_>"))
-                  (current-indentation)
-                (unless (eq end ?=)
-                  (forward-word 1))
-                (skip-chars-forward " \t")
-                (current-column))))))
+       ;; Leading binary operator continuation (exclude // and /* comments).
+       ((and (looking-at-p "[|&+*/-]")
+             (not (looking-at-p "//\\|/\\*")))
+        (if paren-start
+            (progn
+              (goto-char paren-start)
+              (back-to-indentation)
+              (+ (current-column) (* 2 simpcc-indent-width)))
+          simpcc-indent-width))
 
+       ;; Continuation or unbraced control-flow body from the previous line.
+       ((simpcc--prev-line-continuation-indent))
+
+       ;; Default indentation inside an enclosing delimiter.
        (paren-start
-        (let ((label-p (looking-at-p "\\_<[A-Za-z_][A-Za-z0-9_]*\\_>:"))
+        (let ((label-p (looking-at-p "\\_<[A-Za-z_][A-Za-z0-9_]*\\_>:\\(?:[^:]\\|$\\)"))
               (case-p (looking-at-p "\\_<\\(?:case\\|default\\)\\_>"))
               (has-case-p
                (save-excursion
                  (re-search-backward
-                  "\\_<\\(?:case\\|default\\)\\_>" paren-start t)))
-              (lambda-p
-               (save-excursion
-                 (goto-char paren-start)
-                 (and (eq (char-after) ?{)
-                      (re-search-backward
-                       "\\][ \t]*(" (line-beginning-position) t)))))
+                  "\\_<\\(?:case\\|default\\)\\_>" paren-start t))))
           (goto-char paren-start)
           (back-to-indentation)
           (+ (current-column)
@@ -230,13 +256,12 @@ Argument PARSE-STATUS is current syntax context."
                  ((looking-at-p "\\_<switch\\_>")
                   (if case-p 1 (if has-case-p 2 1)))
                  (label-p 0)
-                 (lambda-p 2)
                  (t 1))))))
 
        (t (prog-first-column))))))
 
 (defun simpcc-indent-line ()
-  "Simple CC indent function."
+  "Indent the current line according to `simpcc--proper-indentation'."
   (let* ((parse-status
           (save-excursion (syntax-ppss (line-beginning-position))))
          (offset (- (point) (save-excursion (back-to-indentation) (point)))))
@@ -245,13 +270,19 @@ Argument PARSE-STATUS is current syntax context."
       (when (> offset 0) (forward-char offset)))))
 
 (define-derived-mode simpcc-mode prog-mode "Simple CC"
-  "Simple major mode for editing CC files."
+  "Simple major mode for editing C/C++ files."
   :syntax-table simpcc-mode-syntax-table
   (setq-local font-lock-defaults '(simpcc-font-lock-keywords))
+  (setq-local syntax-propertize-function #'simpcc--syntax-propertize)
   (setq-local indent-line-function #'simpcc-indent-line)
   (setq-local comment-start "// ")
+  (setq-local comment-end "")
+  (setq-local comment-start-skip "\\(?://+\\|/\\*+\\)\\s-*")
   (setq-local indent-tabs-mode nil)
-  (setq-local tab-width simpcc-indent-width))
+  (setq-local tab-width simpcc-indent-width)
+  (setq-local imenu-generic-expression simpcc-imenu-generic-expression)
+  (setq-local electric-indent-chars
+              (append '(?\{ ?\} ?\: ?\#) electric-indent-chars)))
 
 (provide 'simpcc-mode)
 ;;; simpcc-mode.el ends here
