@@ -1,5 +1,8 @@
 ;;; early-init.el --- Early initialization -*- lexical-binding: t; -*-
+;;; Commentary:
 
+
+;;; Code:
 ;;;; Startup performance
 
 ;; Reduce GC during startup, then restore 16 MiB to avoid long interactive pauses.

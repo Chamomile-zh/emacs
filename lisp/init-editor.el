@@ -36,8 +36,10 @@
 (advice-add 'save-buffers-kill-emacs :around #'chamomile/exit-with-text-prompts)
 
 ;; Restore positions in files and Dired, and auto-reload external changes in unmodified buffers.
+;; Skip save-place-mode in noninteractive batch checks (e.g., Flymake) to avoid stray state files.
 (global-auto-revert-mode 1)
-(save-place-mode 1)
+(unless noninteractive
+  (save-place-mode 1))
 
 ;;;; Basic editing
 

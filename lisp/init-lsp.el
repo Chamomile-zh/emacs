@@ -30,14 +30,6 @@
       (when (and entry (executable-find (car entry)))
         (eglot-ensure)))))
 
-(defun chamomile/simpcc-disable-eglot-on-type-formatting ()
-  "Disable Eglot on-type formatting in Simple CC buffers.
-Prevents clangd from stripping blank-line indentation and jumping point to `}'."
-  (setq-local eglot-ignored-server-capabilities
-              (cons :documentOnTypeFormattingProvider
-                    (remq :documentOnTypeFormattingProvider
-                          (bound-and-true-p eglot-ignored-server-capabilities)))))
-
 (use-package eglot
   :ensure nil
   :commands eglot-ensure
@@ -52,14 +44,15 @@ Prevents clangd from stripping blank-line indentation and jumping point to `}'."
               ("C-c c I" . eglot-inlay-hints-mode)
               ("C-c c q" . eglot-reconnect))
   :init
-  (add-hook 'simpcc-mode-hook #'chamomile/simpcc-disable-eglot-on-type-formatting)
   (dolist (entry chamomile/eglot-local-servers)
     (dolist (mode (cdr entry))
       (add-hook (intern (format "%s-hook" mode)) #'chamomile/eglot-ensure-local)))
   :custom
   ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
+  ;; Disable on-type formatting globally so LSP servers do not fight electric-pair-mode and indentation.
   (eglot-autoshutdown t)
   (eglot-events-buffer-config '(:size 0 :format full))
+  (eglot-ignored-server-capabilities '(:documentOnTypeFormattingProvider))
   :config
   ;; Share clangd between Simple C and C++ buffers, retaining valid LSP IDs.
   ;; Let clangd discover compile_commands.json rather than forcing a build directory.

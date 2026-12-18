@@ -20,11 +20,15 @@
   :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
 
 ;; Built-in Savehist: persist minibuffer history so Vertico prioritizes frequent choices.
-;; early-init.el redirects savehist-file to cache/history.
+;; early-init.el redirects savehist-file to cache/history; guard noninteractive batch checks
+;; (such as Flymake) so they never write a stray history file in user-emacs-directory.
 (use-package savehist
   :ensure nil
   :init
-  (savehist-mode 1))
+  (when (boundp 'chamomile/cache-dir)
+    (setq savehist-file (expand-file-name "history" chamomile/cache-dir)))
+  (unless noninteractive
+    (savehist-mode 1)))
 
 ;; Orderless: space-separated out-of-order matching across minibuffer and Corfu.
 ;; Keep basic + partial-completion for file paths so Tramp and path expansion stay reliable.
