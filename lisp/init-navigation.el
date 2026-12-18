@@ -306,5 +306,55 @@ Outside a project, prompt for a project directory.  Only its root path is saved.
 
 (keymap-global-set "C-c f o" #'chamomile/find-file-at-point)
 
+;;;; Web browsing (EWW)
+
+;; SHR: keep HTML rendering crisp against dark themes and comfortable to read.
+(use-package shr
+  :ensure nil
+  :defer t
+  :custom
+  (shr-use-colors nil)
+  (shr-use-fonts nil)
+  (shr-max-width 88)
+  (shr-image-animate nil)
+  (shr-cookie-policy 'same-origin))
+
+;; Highlight <pre> code blocks in EWW / SHR HTML rendering on demand.
+(use-package shr-tag-pre-highlight
+  :after shr
+  :config
+  (add-to-list 'shr-external-rendering-functions
+               '(pre . shr-tag-pre-highlight)))
+
+(defun chamomile/eww-setup ()
+  "Configure soft wrapping and comfortable line spacing for EWW buffers."
+  (visual-line-mode 1)
+  (setq-local line-spacing 0.15))
+
+(defun chamomile/eww-open-at-point ()
+  "Open URL at point in EWW, or prompt for a URL/search query."
+  (interactive)
+  (if-let* ((url (thing-at-point 'url t)))
+      (eww url)
+    (call-interactively #'eww)))
+
+;; EWW: built-in lightweight web browser, loaded on demand.
+(use-package eww
+  :ensure nil
+  :commands (eww eww-list-bookmarks eww-open-file)
+  :bind (("C-c w w" . eww)
+         ("C-c w b" . eww-list-bookmarks)
+         ("C-c w o" . chamomile/eww-open-at-point)
+         :map eww-mode-map
+         ("j" . next-line)
+         ("k" . previous-line)
+         ("O" . eww-browse-with-external-browser))
+  :hook (eww-mode . chamomile/eww-setup)
+  :custom
+  (eww-auto-rename-buffer 'title)
+  (eww-search-prefix "https://duckduckgo.com/html/?q=")
+  (eww-header-line-format "%t: %u")
+  (eww-download-directory "~/Downloads/"))
+
 (provide 'init-navigation)
 ;;; init-navigation.el ends here

@@ -119,6 +119,11 @@
     "C-c s l" "load session"
     "C-c s u" "update current session"
     "C-c s d" "delete session"
+    ;; Web: built-in EWW browser.
+    "C-c w"   "+Web"
+    "C-c w w" "open url or search"
+    "C-c w b" "bookmarks"
+    "C-c w o" "open url at point"
     ;; Built-in and secondary prefixes.
     "C-c &"   "+Snippets (default)"
     "C-x p"   "+Project (built-in)"

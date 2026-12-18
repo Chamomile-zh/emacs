@@ -32,6 +32,11 @@
       auto-save-list-file-prefix (expand-file-name "auto-save-list/.saves-" chamomile/cache-dir)
       eshell-directory-name (expand-file-name "eshell/" chamomile/cache-dir)
       tramp-persistency-file-name (expand-file-name "tramp" chamomile/cache-dir)
+      eww-bookmarks-directory (expand-file-name "eww/" chamomile/cache-dir)
+      url-configuration-directory (expand-file-name "url/" chamomile/cache-dir)
+      url-cache-directory (expand-file-name "url/cache/" chamomile/cache-dir)
+      url-cookie-file (expand-file-name "url/cookies" chamomile/cache-dir)
+      url-history-file (expand-file-name "url/history" chamomile/cache-dir)
       ;; Built-in Transient stores history in user-emacs-directory/transient/ by default.
       ;; Set these before Transient first loads (e.g. via Magit) to avoid old paths.
       transient-history-file (expand-file-name "transient/history.el" chamomile/cache-dir)
