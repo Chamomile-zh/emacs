@@ -154,12 +154,13 @@
 (keymap-global-set "C-c c c" #'chamomile/compile)
 (keymap-global-set "C-c c r" #'chamomile/recompile)
 
-;; Display *compilation* in a bottom side window using 30% of the frame height.
+;; Display *compilation* in a bottom side window (30% height) and focus it automatically.
 (add-to-list 'display-buffer-alist
              '("\\`\\*compilation\\*\\'"
                (display-buffer-reuse-window display-buffer-in-side-window)
                (side . bottom)
-               (window-height . 0.3)))
+               (window-height . 0.3)
+               (body-function . select-window)))
 
 ;; ANSI Color: render compilation process escape sequences as colors.
 (use-package ansi-color

@@ -68,7 +68,9 @@
                ("l" . consult-line)
                ("r" . consult-ripgrep)
                ("g" . consult-grep)
-               ("d" . consult-find)))
+               ("d" . consult-find))
+         (:map minibuffer-local-map
+               ("M-r" . consult-history)))
   :config
   ;; Disable automatic buffer previews to avoid redrawing large or special buffers.
   (consult-customize
