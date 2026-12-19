@@ -12,21 +12,22 @@
   (load-theme 'zenburn t))
 ;;;; GUI fonts
 
-(defun chamomile/setup-fonts ()
-  "Configure default monospace font and CJK fallback font."
-  (when (display-graphic-p)
-    ;; Pick the first available Latin monospace font by priority.
-    (let ((mono-font (seq-find (lambda (f) (find-font (font-spec :name f)))
-                               '("Ioskeley Mono" "Maple Mono NF CN" "Iosevka" "JetBrains Mono" "monospace"))))
-      (when mono-font
-        (set-face-attribute 'default nil :family mono-font :height 115)))
+(defun chamomile/setup-fonts (&optional frame)
+  "Configure default monospace font and CJK fallback font for FRAME."
+  (when (display-graphic-p frame)
+    (with-selected-frame (or frame (selected-frame))
+      ;; Pick the first available Latin monospace font by priority.
+      (let ((mono-font (seq-find (lambda (f) (find-font (font-spec :name f)))
+                                 '("Ioskeley Mono" "Maple Mono NF CN" "Iosevka" "JetBrains Mono" "monospace"))))
+        (when mono-font
+          (set-face-attribute 'default frame :family mono-font :height 115)))
 
-    ;; CJK fallback font.
-    (let ((cjk-font (seq-find (lambda (f) (find-font (font-spec :name f)))
-                              '("LXGW WenKai GB Screen" "Noto Sans CJK SC" "WenQuanYi Micro Hei"))))
-      (when cjk-font
-        (dolist (charset '(kana han symbol cjk-misc bopomofo))
-          (set-fontset-font t charset (font-spec :family cjk-font) nil 'prepend))))))
+      ;; CJK fallback font.
+      (let ((cjk-font (seq-find (lambda (f) (find-font (font-spec :name f)))
+                                '("LXGW WenKai GB Screen" "Noto Sans CJK SC" "WenQuanYi Micro Hei"))))
+        (when cjk-font
+          (dolist (charset '(kana han symbol cjk-misc bopomofo))
+            (set-fontset-font t charset (font-spec :family cjk-font) frame 'prepend)))))))
 ;; Set fonts for initial GUI frames and later frames (C-x 5 2 and daemon); skip terminals.
 (add-hook 'after-init-hook #'chamomile/setup-fonts)
 (add-hook 'after-make-frame-functions #'chamomile/setup-fonts)
@@ -84,6 +85,20 @@
     ;; Window layout history (Winner).
     "C-c <left>"  "winner undo"
     "C-c <right>" "winner redo"
+    ;; Debug: built-in GDB-MI layout and GUD stepping commands.
+    "C-c d"   "+Debug"
+    "C-c d d" "start gdb"
+    "C-c d w" "toggle many windows"
+    "C-c d r" "restore windows"
+    "C-c d b" "set breakpoint"
+    "C-c d t" "temp breakpoint"
+    "C-c d x" "remove breakpoint"
+    "C-c d n" "next (step over)"
+    "C-c d s" "step (step into)"
+    "C-c d o" "finish (step out)"
+    "C-c d c" "continue"
+    "C-c d u" "run until line"
+    "C-c d p" "print expr at point"
     ;; Eshell: quick bottom drawer toggle.
     "C-c e"   "toggle eshell"
     ;; Find: open paths/headers, jump to symbols, and search text or files.
@@ -196,6 +211,10 @@
 ;; Omit agenda items to avoid loading Org and org-agenda at startup.
 (use-package dashboard
   :config
+  ;; Keep system debug sources (e.g., glibc downloaded by GDB) out of recent files.
+  (with-eval-after-load 'recentf
+    (dolist (re '("\\`/usr/src/debug/" "/debuginfod_client/"))
+      (add-to-list 'recentf-exclude re)))
   (setq dashboard-startup-banner
         (expand-file-name "assets/Tomoyo.png" user-emacs-directory)
         dashboard-center-content t

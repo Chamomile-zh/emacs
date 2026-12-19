@@ -167,5 +167,77 @@
   :ensure nil
   :hook (compilation-filter . ansi-color-compilation-filter))
 
+;;;; Debugging (GDB)
+
+(defun chamomile/gdb-buffer-setup ()
+  "Disable trailing whitespace noise and bind debug shortcuts once GUD initializes."
+  (setq-local show-trailing-whitespace nil)
+  (setq-local scroll-margin 0)
+  ;; `gud-def' defines stepping commands dynamically when GDB starts.
+  ;; `gdb-mode-map' does not inherit from `gud-minor-mode-map', so bind both.
+  (let ((bindings '(("C-c d b" . gud-break)
+                    ("C-c d t" . gud-tbreak)
+                    ("C-c d x" . gud-remove)
+                    ("C-c d n" . gud-next)
+                    ("C-c d s" . gud-step)
+                    ("C-c d o" . gud-finish)
+                    ("C-c d c" . gud-cont)
+                    ("C-c d u" . gud-until)
+                    ("C-c d p" . gud-print)
+                    ("<f9>"    . gud-break)
+                    ("<f10>"   . gud-next)
+                    ("<f11>"   . gud-step)
+                    ("S-<f11>" . gud-finish))))
+    (dolist (map-sym '(gud-minor-mode-map gud-mode-map))
+      (when (boundp map-sym)
+        (let ((map (symbol-value map-sym)))
+          (dolist (binding bindings)
+            (when (fboundp (cdr binding))
+              (keymap-set map (car binding) (cdr binding)))))))))
+
+(defun chamomile/gdb-io-setup ()
+  "Keep the inferior I/O buffer clean while running interactive programs."
+  (setq-local show-trailing-whitespace nil)
+  (setq-local scroll-margin 0))
+
+(defun chamomile/gud-skip-system-source (orig-fn true-file line &optional column)
+  "Skip opening system library debug sources (e.g., glibc) while stepping."
+  (unless (and (stringp true-file)
+               (string-match-p "/\\(?:usr/src/debug\\|debuginfod_client\\)/" true-file))
+    (funcall orig-fn true-file line column)))
+
+;; GUD: highlight the current source line during stepping.
+(use-package gud
+  :ensure nil
+  :defer t
+  :custom
+  (gud-highlight-current-line t)
+  (gud-tooltip-echo-area t)
+  :config
+  (advice-add 'gud-display-line :around #'chamomile/gud-skip-system-source))
+
+;; GDB-MI: keep the classic GDB REPL + source layout with improved defaults.
+;; Press C-c d w to toggle the 6-window IDE layout on demand.
+(use-package gdb-mi
+  :ensure nil
+  :commands (gdb gdb-many-windows gdb-restore-windows)
+  :bind (("C-c d d" . gdb)
+         ("C-c d w" . gdb-many-windows)
+         ("C-c d r" . gdb-restore-windows))
+  :hook ((gdb-mode . chamomile/gdb-buffer-setup)
+         (gdb-inferior-io-mode . chamomile/gdb-io-setup))
+  :custom
+  (gdb-many-windows nil)
+  (gdb-show-main t)
+  (gdb-debuginfod-enable-setting nil)
+  (gdb-restore-window-configuration-after-quit t)
+  (gdb-display-io-buffer nil)
+  (gdb-display-io-nopopup t)
+  (gdb-show-changed-values t)
+  (gdb-delete-out-of-scope t)
+  (gdb-stack-buffer-addresses nil)
+  (gdb-stack-buffer-locations t)
+  (gdb-thread-buffer-verbose-names nil))
+
 (provide 'init-languages)
 ;;; init-languages.el ends here

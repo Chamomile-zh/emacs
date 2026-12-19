@@ -49,8 +49,10 @@
       (add-hook (intern (format "%s-hook" mode)) #'chamomile/eglot-ensure-local)))
   :custom
   ;; Shut down language servers when the last project buffer closes, and disable event logging overhead.
+  ;; Connect asynchronously so opening the first file in a project never blocks the UI.
   ;; Disable on-type formatting globally so LSP servers do not fight electric-pair-mode and indentation.
   (eglot-autoshutdown t)
+  (eglot-sync-connect nil)
   (eglot-events-buffer-config '(:size 0 :format full))
   (eglot-ignored-server-capabilities '(:documentOnTypeFormattingProvider))
   :config

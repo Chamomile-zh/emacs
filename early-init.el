@@ -32,6 +32,7 @@
       auto-save-list-file-prefix (expand-file-name "auto-save-list/.saves-" chamomile/cache-dir)
       eshell-directory-name (expand-file-name "eshell/" chamomile/cache-dir)
       tramp-persistency-file-name (expand-file-name "tramp" chamomile/cache-dir)
+      gdb-window-configuration-directory (expand-file-name "gdb/" chamomile/cache-dir)
       eww-bookmarks-directory (expand-file-name "eww/" chamomile/cache-dir)
       url-configuration-directory (expand-file-name "url/" chamomile/cache-dir)
       url-cache-directory (expand-file-name "url/cache/" chamomile/cache-dir)
