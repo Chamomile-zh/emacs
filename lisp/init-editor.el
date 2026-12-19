@@ -46,7 +46,16 @@
 ;; Disable the bell; enable clipboard and primary selection; indent with spaces and display tabs at width 4.
 (setq ring-bell-function 'ignore
       select-enable-clipboard t
-      select-enable-primary t)
+      select-enable-primary t
+      save-interprogram-paste-before-kill t
+      kill-do-not-save-duplicates t
+      sentence-end-double-space nil
+      require-final-newline t
+      lazy-highlight-initial-delay 0
+      so-long-threshold 6000
+      text-mode-ispell-word-completion nil
+      enable-local-eval nil
+      help-window-select t)
 (setq-default indent-tabs-mode nil
               tab-width 4)
 

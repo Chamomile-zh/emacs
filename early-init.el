@@ -8,13 +8,54 @@
 ;; Reduce GC during startup, then restore 16 MiB to avoid long interactive pauses.
 ;; Increase IPC read chunk size for large LSP responses (e.g., clangd, rust-analyzer).
 (setq gc-cons-threshold (* 100 1024 1024)
-      read-process-output-max (* 1024 1024))
+      read-process-output-max (* 1024 1024)
+      process-adaptive-read-buffering nil
+      auto-mode-case-fold nil
+      inhibit-compacting-font-caches t
+      bidi-inhibit-bpa t
+      ;; Enforce strict TLS verification before any package archive access.
+      gnutls-verify-error t
+      tls-checktrust t
+      gnutls-min-prime-bits 3072)
+
+(setq-default bidi-display-reordering 'left-to-right
+              bidi-paragraph-direction 'left-to-right)
 
 (defun chamomile/restore-gc-threshold ()
   "Restore the lower GC threshold for interactive use."
   (setq gc-cons-threshold (* 16 1024 1024)))
 
 (add-hook 'emacs-startup-hook #'chamomile/restore-gc-threshold)
+
+;; Temporarily trim `file-name-handler-alist' during interactive startup.
+(defvar chamomile/saved-file-name-handler-alist
+  (default-toplevel-value 'file-name-handler-alist))
+
+(defun chamomile/respect-file-handlers (fn args-left)
+  "Restore `file-name-handler-alist' while `command-line-1' handles ARGS-LEFT."
+  (let ((file-name-handler-alist (if args-left
+                                     chamomile/saved-file-name-handler-alist
+                                   file-name-handler-alist)))
+    (funcall fn args-left)))
+
+(defun chamomile/restore-file-name-handler-alist ()
+  "Merge saved file name handlers back into `file-name-handler-alist'."
+  (advice-remove 'command-line-1 #'chamomile/respect-file-handlers)
+  (set-default-toplevel-value
+   'file-name-handler-alist
+   (delete-dups (append file-name-handler-alist
+                        chamomile/saved-file-name-handler-alist))))
+
+(unless (or noninteractive init-file-debug)
+  (set-default-toplevel-value
+   'file-name-handler-alist
+   (if (locate-file-internal "calc-loaddefs.el" load-path)
+       nil
+     (when-let* ((handler (rassq 'jka-compr-handler
+                                 chamomile/saved-file-name-handler-alist)))
+       (list handler))))
+  (advice-add 'command-line-1 :around #'chamomile/respect-file-handlers)
+  (add-hook 'emacs-startup-hook #'chamomile/restore-file-name-handler-alist 101))
 
 ;;;; Runtime data and caches
 

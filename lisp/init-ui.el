@@ -157,10 +157,15 @@
 
 ;;;; Scrolling and line numbers
 
-;; Scroll in small steps; show relative line numbers in editing buffers and column in mode line.
+;; Scroll smoothly without random jumps; avoid redrawing cursors/regions in inactive windows.
 (setq scroll-step 1
       scroll-conservatively 10000
+      fast-but-imprecise-scrolling t
+      auto-window-vscroll nil
+      scroll-preserve-screen-position t
+      highlight-nonselected-windows nil
       display-line-numbers-type 'relative)
+(setq-default cursor-in-non-selected-windows nil)
 (column-number-mode 1)
 (dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook))
   (add-hook hook #'display-line-numbers-mode))

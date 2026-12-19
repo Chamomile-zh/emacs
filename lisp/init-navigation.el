@@ -2,6 +2,17 @@
 
 ;;;; Minibuffer completion and search (Vertico, Orderless, Marginalia, Savehist, and Consult)
 
+;; Allow nested minibuffers, keep point out of prompts, filter irrelevant M-x commands,
+;; and rescan imenu automatically on invocation.
+(setq enable-recursive-minibuffers t
+      minibuffer-prompt-properties
+      '(read-only t intangible t cursor-intangible t face minibuffer-prompt)
+      read-extended-command-predicate #'command-completion-default-include-p
+      remote-file-name-inhibit-locks t
+      ediff-window-setup-function 'ediff-setup-windows-plain)
+(setq-default imenu-auto-rescan t)
+(add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
+
 ;; Vertico: vertical completion UI for C-x C-f, C-x b, M-x, and all completing-read prompts.
 ;; This global UI must start immediately; C-n / C-p navigates candidates.
 (use-package vertico
@@ -71,6 +82,9 @@
                ("d" . consult-find))
          (:map minibuffer-local-map
                ("M-r" . consult-history)))
+  :init
+  (setq xref-show-xrefs-function #'consult-xref
+        xref-show-definitions-function #'consult-xref)
   :config
   ;; Disable automatic buffer previews to avoid redrawing large or special buffers.
   (consult-customize
@@ -81,6 +95,10 @@
    :preview-key nil))
 
 ;;;; Git (Magit and Diff-hl)
+
+;; Drop obsolete VC backends and use histogram diffs for faster, cleaner output.
+(setq vc-handled-backends '(Git SVN Hg RCS)
+      vc-git-diff-switches '("--histogram"))
 
 ;; Magit: C-x g opens repository status and Git commands; load on first use.
 (use-package magit
@@ -281,6 +299,9 @@ Outside a project, prompt for a project directory.  Only its root path is saved.
 (use-package ffap
   :ensure nil
   :defer t
+  :init
+  ;; Never ping hostnames that look like domain names during ffap lookups.
+  (setq ffap-machine-p-known 'reject)
   :config
   (setq ffap-c-path
         (append '("/usr/include" "/usr/local/include")

@@ -147,8 +147,10 @@
   (interactive)
   (chamomile/run-compile-command #'recompile))
 
-;; Scroll compilation output to the first error; bind both direct function keys and C-c c c/r.
-(setq compilation-scroll-output 'first-error)
+;; Scroll compilation output to the first error; skip redundant save/kill prompts.
+(setq compilation-scroll-output 'first-error
+      compilation-ask-about-save nil
+      compilation-always-kill t)
 (keymap-global-set "<f5>"    #'chamomile/compile)
 (keymap-global-set "<f6>"    #'chamomile/recompile)
 (keymap-global-set "C-c c c" #'chamomile/compile)
