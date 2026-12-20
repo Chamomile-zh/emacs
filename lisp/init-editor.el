@@ -35,11 +35,23 @@
 
 (advice-add 'save-buffers-kill-emacs :around #'chamomile/exit-with-text-prompts)
 
+;; Offer "d" during C-x s / C-x C-c prompts to preview buffer changes before saving.
+(add-to-list 'save-some-buffers-action-alist
+             (list "d"
+                   (lambda (buffer) (diff-buffer-with-file buffer))
+                   "show diff between the buffer and its file"))
+
 ;; Restore positions in files and Dired, and auto-reload external changes in unmodified buffers.
 ;; Skip save-place-mode in noninteractive batch checks (e.g., Flymake) to avoid stray state files.
+(defun chamomile/recenter-after-save-place (&rest _)
+  "Recenter the window after `save-place' restores point in a file buffer."
+  (when buffer-file-name
+    (ignore-errors (recenter))))
+
 (global-auto-revert-mode 1)
 (unless noninteractive
-  (save-place-mode 1))
+  (save-place-mode 1)
+  (advice-add 'save-place-find-file-hook :after #'chamomile/recenter-after-save-place))
 
 ;;;; Basic editing
 
@@ -54,6 +66,7 @@
       lazy-highlight-initial-delay 0
       so-long-threshold 6000
       text-mode-ispell-word-completion nil
+      set-mark-command-repeat-pop t
       enable-local-eval nil
       help-window-select t)
 (setq-default indent-tabs-mode nil
@@ -64,6 +77,30 @@
 (delete-selection-mode 1)
 
 (setq electric-pair-delete-adjacent-pairs nil)
+
+;; Built-in Repeat mode: repeat recent multi-key commands (e.g. C-x o o, C-u C-SPC C-SPC).
+(use-package repeat
+  :ensure nil
+  :hook (after-init . repeat-mode))
+
+;; Built-in Isearch: show match counts, allow loose whitespace matching, and copy match via M-w.
+(defun chamomile/isearch-copy-selected ()
+  "Copy the active Isearch match to the kill ring and exit Isearch."
+  (interactive)
+  (when isearch-other-end
+    (kill-new (buffer-substring-no-properties isearch-other-end (point)))
+    (isearch-exit)))
+
+(use-package isearch
+  :ensure nil
+  :defer t
+  :bind (:map isearch-mode-map
+              ("M-w" . chamomile/isearch-copy-selected))
+  :custom
+  (isearch-lazy-count t)
+  (lazy-count-prefix-format "(%s/%s) ")
+  (lazy-count-suffix-format nil)
+  (search-whitespace-regexp ".*?"))
 
 ;; Rainbow Delimiters: color delimiters by nesting depth; load on entering a programming buffer.
 (use-package rainbow-delimiters

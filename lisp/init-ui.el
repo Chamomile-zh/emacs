@@ -2,14 +2,27 @@
 
 ;;;; Theme
 
-
-;;Zenburn theme (load eagerly to avoid startup flash)
+;; Keep Zenburn available for switching, with the darker background override ready
+;; before `load-theme' loads `zenburn-theme.el'.
 (use-package zenburn-theme
-  :demand t
-  :config
-  ;; Optional palette overrides, e.g., slightly darker background contrast:
-  (setq zenburn-override-colors-alist '(("zenburn-bg" . "#383838")))
-  (load-theme 'zenburn t))
+  :defer t
+  :init
+  (setq zenburn-override-colors-alist '(("zenburn-bg" . "#383838"))))
+
+;; Vendored Crafters theme (Material Palenight on built-in Modus >= 5).
+;; Load eagerly to avoid startup flash.
+(add-to-list 'custom-theme-load-path
+             (expand-file-name "vendor" user-emacs-directory))
+(load-theme 'emacs-solo-crafters t)
+
+(defun chamomile/switch-theme (theme)
+  "Disable active themes and load THEME cleanly without leftover face overrides."
+  (interactive
+   (list (intern (completing-read "Switch theme: "
+                                  (mapcar #'symbol-name (custom-available-themes))
+                                  nil t))))
+  (mapc #'disable-theme custom-enabled-themes)
+  (load-theme theme t))
 ;;;; GUI fonts
 
 (defun chamomile/setup-fonts (&optional frame)
@@ -216,9 +229,10 @@
 ;; Omit agenda items to avoid loading Org and org-agenda at startup.
 (use-package dashboard
   :config
-  ;; Keep system debug sources (e.g., glibc downloaded by GDB) out of recent files.
+  ;; Keep system debug sources and TRAMP remote paths out of recent files.
   (with-eval-after-load 'recentf
-    (dolist (re '("\\`/usr/src/debug/" "/debuginfod_client/"))
+    (dolist (re '("\\`/usr/src/debug/" "/debuginfod_client/"
+                  "\\`/\\(?:ssh\\|su\\|sudo\\):"))
       (add-to-list 'recentf-exclude re)))
   (setq dashboard-startup-banner
         (expand-file-name "assets/Tomoyo.png" user-emacs-directory)

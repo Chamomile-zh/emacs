@@ -99,6 +99,18 @@
   (flymake-show-diagnostics-at-end-of-line 'short)
   (flymake-no-changes-timeout 0.5))
 
+;;;; Eldoc: documentation
+
+;; Compose documentation from multiple backends (e.g. Eglot and Flymake) without
+;; expanding the echo area vertically; C-c c h opens the full doc buffer.
+(use-package eldoc
+  :ensure nil
+  :defer t
+  :custom
+  (eldoc-documentation-strategy 'eldoc-documentation-compose)
+  (eldoc-echo-area-use-multiline-p nil)
+  (eldoc-echo-area-prefer-doc-buffer t))
+
 ;;;; Snippet completion
 
 (defun chamomile/snippet-capf ()

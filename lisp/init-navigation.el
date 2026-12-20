@@ -9,9 +9,27 @@
       '(read-only t intangible t cursor-intangible t face minibuffer-prompt)
       read-extended-command-predicate #'command-completion-default-include-p
       remote-file-name-inhibit-locks t
+      remote-file-name-inhibit-auto-save t
+      remote-file-name-inhibit-auto-save-visited t
+      remote-file-name-inhibit-delete-by-moving-to-trash t
       ediff-window-setup-function 'ediff-setup-windows-plain)
 (setq-default imenu-auto-rescan t)
 (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
+
+(with-eval-after-load 'tramp
+  (setq tramp-use-scp-direct-remote-copying t))
+
+;; Make C-g close an active minibuffer even when focus is in another window.
+(defun chamomile/quit-current-context (quit)
+  "Invoke QUIT, aborting an active minibuffer from outside it when needed."
+  (if (active-minibuffer-window)
+      (if (minibufferp)
+          (minibuffer-keyboard-quit)
+        (abort-recursive-edit))
+    (unless (or defining-kbd-macro executing-kbd-macro)
+      (funcall-interactively quit))))
+
+(advice-add 'keyboard-quit :around #'chamomile/quit-current-context)
 
 ;; Vertico: vertical completion UI for C-x C-f, C-x b, M-x, and all completing-read prompts.
 ;; This global UI must start immediately; C-n / C-p navigates candidates.
@@ -38,6 +56,8 @@
   :init
   (when (boundp 'chamomile/cache-dir)
     (setq savehist-file (expand-file-name "history" chamomile/cache-dir)))
+  (setq savehist-additional-variables
+        '(search-ring regexp-search-ring mark-ring global-mark-ring))
   (unless noninteractive
     (savehist-mode 1)))
 
@@ -96,8 +116,8 @@
 
 ;;;; Git (Magit and Diff-hl)
 
-;; Drop obsolete VC backends and use histogram diffs for faster, cleaner output.
-(setq vc-handled-backends '(Git SVN Hg RCS)
+;; Keep only Git as a VC backend and use histogram diffs for faster, cleaner output.
+(setq vc-handled-backends '(Git)
       vc-git-diff-switches '("--histogram"))
 
 ;; Magit: C-x g opens repository status and Git commands; load on first use.

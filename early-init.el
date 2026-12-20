@@ -12,6 +12,8 @@
       process-adaptive-read-buffering nil
       auto-mode-case-fold nil
       inhibit-compacting-font-caches t
+      redisplay-skip-fontification-on-input t
+      native-comp-async-on-battery-power nil
       bidi-inhibit-bpa t
       ;; Enforce strict TLS verification before any package archive access.
       gnutls-verify-error t
