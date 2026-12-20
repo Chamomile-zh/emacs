@@ -2,27 +2,13 @@
 
 ;;;; Theme
 
-;; Keep Zenburn available for switching, with the darker background override ready
-;; before `load-theme' loads `zenburn-theme.el'.
+;; Zenburn theme (load eagerly to avoid startup flash).
 (use-package zenburn-theme
-  :defer t
-  :init
-  (setq zenburn-override-colors-alist '(("zenburn-bg" . "#383838"))))
-
-;; Vendored Crafters theme (Material Palenight on built-in Modus >= 5).
-;; Load eagerly to avoid startup flash.
-(add-to-list 'custom-theme-load-path
-             (expand-file-name "vendor" user-emacs-directory))
-(load-theme 'emacs-solo-crafters t)
-
-(defun chamomile/switch-theme (theme)
-  "Disable active themes and load THEME cleanly without leftover face overrides."
-  (interactive
-   (list (intern (completing-read "Switch theme: "
-                                  (mapcar #'symbol-name (custom-available-themes))
-                                  nil t))))
-  (mapc #'disable-theme custom-enabled-themes)
-  (load-theme theme t))
+  :demand t
+  :config
+  ;; Optional palette overrides, e.g., slightly darker background contrast:
+  (setq zenburn-override-colors-alist '(("zenburn-bg" . "#383838")))
+  (load-theme 'zenburn t))
 ;;;; GUI fonts
 
 (defun chamomile/setup-fonts (&optional frame)
