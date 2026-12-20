@@ -183,20 +183,21 @@ Character literals such as \\='a\\=', L\\='a\\=', and u8\\='a\\=' are preserved.
                 (last-char (char-before code-end))
                 (prev-indent (current-indentation)))
             ;; Completed statements and block boundaries do not continue onto the next line.
+            ;; Use 2x indent width for continuations to match clangd's default LLVM style.
             (unless (memq last-char '(?\; ?\{ ?\} ?\:))
               (cond
                ((eq last-char ?\()
-                (+ prev-indent simpcc-indent-width))
+                (+ prev-indent (* 2 simpcc-indent-width)))
                ((string-match-p "\\`return\\_>" code)
                 (if (eq last-char ?=)
-                    (+ prev-indent simpcc-indent-width)
+                    (+ prev-indent (* 2 simpcc-indent-width))
                   (forward-word 1)
                   (skip-chars-forward " \t")
                   (current-column)))
                ((string-match-p "\\`\\(?:if\\|else\\|while\\|for\\)\\_>" code)
                 (+ prev-indent simpcc-indent-width))
                ((memq last-char '(?= ?+ ?- ?* ?/ ?& ?| ??))
-                (+ prev-indent simpcc-indent-width))))))))))
+                (+ prev-indent (* 2 simpcc-indent-width)))))))))))
 
 (defun simpcc--proper-indentation (parse-status)
   "Compute the indentation column for the current line given PARSE-STATUS."
@@ -234,8 +235,8 @@ Character literals such as \\='a\\=', L\\='a\\=', and u8\\='a\\=' are preserved.
             (progn
               (goto-char paren-start)
               (back-to-indentation)
-              (+ (current-column) (* 2 simpcc-indent-width)))
-          simpcc-indent-width))
+              (+ (current-column) (* 3 simpcc-indent-width)))
+          (* 2 simpcc-indent-width)))
 
        ;; Continuation or unbraced control-flow body from the previous line.
        ((simpcc--prev-line-continuation-indent))
@@ -243,18 +244,17 @@ Character literals such as \\='a\\=', L\\='a\\=', and u8\\='a\\=' are preserved.
        ;; Default indentation inside an enclosing delimiter.
        (paren-start
         (let ((label-p (looking-at-p "\\_<[A-Za-z_][A-Za-z0-9_]*\\_>:\\(?:[^:]\\|$\\)"))
-              (case-p (looking-at-p "\\_<\\(?:case\\|default\\)\\_>"))
-              (has-case-p
-               (save-excursion
-                 (re-search-backward
-                  "\\_<\\(?:case\\|default\\)\\_>" paren-start t))))
+              (case-p (looking-at-p "\\_<\\(?:case\\|default\\)\\_>")))
           (goto-char paren-start)
           (back-to-indentation)
           (+ (current-column)
              (* simpcc-indent-width
                 (cond
+                 ;; Match clangd's default LLVM IndentCaseLabels: false.
                  ((looking-at-p "\\_<switch\\_>")
-                  (if case-p 1 (if has-case-p 2 1)))
+                  (if case-p 0 1))
+                 ;; Match clangd's default LLVM ContinuationIndentWidth: 4 inside parens.
+                 ((eq (char-after paren-start) ?\() 2)
                  (label-p 0)
                  (t 1))))))
 
