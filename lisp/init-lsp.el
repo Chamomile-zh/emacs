@@ -142,8 +142,9 @@
     (add-hook 'post-self-insert-hook #'chamomile/corfu-start-in-scratch nil t)))
 
 (defun chamomile/corfu-for-editing ()
-  "Enable manual Corfu popups in file-backed editing buffers."
+  "Enable automatic buffer-word Corfu popups in file-backed editing buffers."
   (when buffer-file-name
+    (setq-local corfu-auto t)
     (corfu-mode 1)))
 
 ;; Enable automatic popups while Eglot manages the buffer; fall back to manual Corfu when stopped.
@@ -167,9 +168,10 @@
                                 #'eglot-completion-at-point
                               capf))
                           completion-at-point-functions)))
-    (kill-local-variable 'corfu-auto)
-    (unless (or buffer-file-name (not (bound-and-true-p corfu-mode)))
-      (corfu-mode -1))))
+    (unless buffer-file-name
+      (kill-local-variable 'corfu-auto)
+      (when (bound-and-true-p corfu-mode)
+        (corfu-mode -1)))))
 
 ;; Enable automatic Corfu completion when editing .el configuration files.
 (defun chamomile/corfu-for-elisp ()
@@ -254,6 +256,7 @@
   :commands corfu-mode
   :hook ((prog-mode . chamomile/corfu-for-editing)
          (text-mode . chamomile/corfu-for-editing)
+         (conf-mode . chamomile/corfu-for-editing)
          (eglot-managed-mode . chamomile/corfu-for-eglot)
          (lisp-interaction-mode . chamomile/prepare-scratch-completion)
          (emacs-lisp-mode . chamomile/corfu-for-elisp)
@@ -261,7 +264,7 @@
          (eshell-mode . chamomile/corfu-for-eshell))
   :custom
   ;; Preserve default corfu-continue-commands so repeated C-n/C-p keeps the popup open.
-  ;; Keep automatic popups off by default; Eglot, Elisp, scratch, Org, and Eshell enable them locally.
+  ;; Keep global default nil so special buffers stay quiet; editing hooks enable auto locally.
   (corfu-auto nil)
   (corfu-preselect 'prompt) ; Do not auto-select the first candidate
   (corfu-auto-delay 0.2)
