@@ -156,6 +156,57 @@
 (dolist (hook '(simpcc-mode-hook rust-mode-hook zig-mode-hook))
   (add-hook hook #'chamomile/auto-clean-whitespace-on-save))
 
+;;;; Comment keyword highlighting
+
+(defvar chamomile/highlight-keyword-faces
+  '(("TODO"  . warning)
+    ("FIXME" . error)
+    ("BUG"   . error)
+    ("HACK"  . warning)
+    ("NOTE"  . compilation-info))
+  "Alist mapping comment keywords to faces.")
+
+(defconst chamomile/highlight-keyword-regexp
+  (concat "\\_<"
+          (regexp-opt (mapcar #'car chamomile/highlight-keyword-faces) t)
+          "\\(?:[^[:alnum:]_]\\|\\'\\)")
+  "Regexp matching configured comment annotation keywords.")
+
+(defun chamomile/highlight-keyword-search (limit)
+  "Search up to LIMIT for the next configured keyword inside a comment."
+  (let ((case-fold-search nil)
+        found)
+    (while (and (not found)
+                (re-search-forward chamomile/highlight-keyword-regexp limit t))
+      (when (save-excursion
+              (save-match-data
+                (nth 4 (syntax-ppss (match-beginning 1)))))
+        (setq found t)))
+    found))
+
+(defconst chamomile/highlight-keyword-rules
+  '((chamomile/highlight-keyword-search
+     (1 (cdr (assoc (match-string-no-properties 1)
+                    chamomile/highlight-keyword-faces))
+        prepend)))
+  "Font-lock rules for highlighting keywords inside comments.")
+
+(define-minor-mode chamomile/highlight-keywords-mode
+  "Highlight TODO and similar annotation keywords inside comments."
+  :lighter nil
+  (if chamomile/highlight-keywords-mode
+      (font-lock-add-keywords nil chamomile/highlight-keyword-rules t)
+    (font-lock-remove-keywords nil chamomile/highlight-keyword-rules))
+  (when font-lock-mode
+    (font-lock-flush)))
+
+(defun chamomile/enable-highlight-keywords ()
+  "Enable comment keyword highlighting in file-backed programming buffers."
+  (when buffer-file-name
+    (chamomile/highlight-keywords-mode 1)))
+
+(add-hook 'prog-mode-hook #'chamomile/enable-highlight-keywords)
+
 ;;;; Emacs Lisp editing
 
 (defun chamomile/sync-elisp-flymake-load-path ()
