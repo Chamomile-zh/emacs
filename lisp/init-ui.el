@@ -2,6 +2,10 @@
 
 ;;;; Theme
 
+;; Make vendored themes (e.g., chamomile-molokai-theme.el) discoverable via `load-theme'.
+(add-to-list 'custom-theme-load-path
+             (expand-file-name "vendor" user-emacs-directory))
+
 ;; Zenburn theme (load eagerly to avoid startup flash).
 (use-package zenburn-theme
   :demand t
