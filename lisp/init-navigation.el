@@ -61,14 +61,15 @@
   (unless noninteractive
     (savehist-mode 1)))
 
-;; Orderless: space-separated out-of-order matching across minibuffer and Corfu.
-;; Keep basic + partial-completion for file paths so Tramp and path expansion stay reliable.
+;; Orderless: space-separated out-of-order matching in the minibuffer.
+;; Keep prefix/segment matching for file paths and Eglot semantic completions.
 (use-package orderless
   :defer t
   :init
   (setq completion-styles '(orderless basic)
         completion-category-defaults nil
-        completion-category-overrides '((file (styles basic partial-completion)))
+        completion-category-overrides '((file (styles basic partial-completion))
+                                        (eglot-capf (styles basic partial-completion)))
         read-file-name-completion-ignore-case t
         read-buffer-completion-ignore-case t))
 
