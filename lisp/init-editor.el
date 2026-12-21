@@ -135,7 +135,15 @@
   :init
   (setq yas-snippet-dirs (list (expand-file-name "snippets/" user-emacs-directory))
         yas-prompt-functions '(yas-completing-prompt)
-        yas-verbosity 1))
+        yas-verbosity 1)
+  :config
+  ;; Accept an active completion preview before advancing to the next snippet field.
+  (keymap-set yas-keymap "TAB"
+              `(menu-item "" nil :filter
+                          ,(lambda (&optional _)
+                             (if (bound-and-true-p completion-preview-active-mode)
+                                 #'completion-preview-insert
+                               #'yas-next-field-or-maybe-expand)))))
 
 ;; Load the community collection with the engine, not during startup.
 (use-package yasnippet-snippets
