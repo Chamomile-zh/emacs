@@ -111,17 +111,42 @@
   (eldoc-echo-area-use-multiline-p nil)
   (eldoc-echo-area-prefer-doc-buffer t))
 
+;;;; Snippet completion
+
+(defun chamomile/snippet-capf ()
+  "Offer snippet candidates only when Yasnippet is enabled in this buffer."
+  (when (bound-and-true-p yas-minor-mode)
+    (yasnippet-capf)))
+
+(use-package yasnippet-capf
+  :commands yasnippet-capf
+  :init
+  ;; Keep a fallback for modes without a dedicated merged completion source.
+  (add-hook 'completion-at-point-functions #'chamomile/snippet-capf t))
+
+(use-package cape
+  :commands cape-wrap-super)
+
+(defun chamomile/eglot-and-snippet-capf ()
+  "Merge semantic Eglot candidates and snippet triggers without dabbrev noise."
+  (cape-wrap-super #'eglot-completion-at-point #'chamomile/snippet-capf))
+
+(defun chamomile/elisp-and-snippet-capf ()
+  "Merge Elisp symbols and snippet triggers without dabbrev noise."
+  (cape-wrap-super #'elisp-completion-at-point #'chamomile/snippet-capf))
+
 ;;;; Inline completion (completion-preview + Consult in-region)
 
-;; Keep completion sources pure (matching emacs-solo): let Eglot, Elisp, and Org
-;; provide their native candidates without mixing in snippet triggers or dabbrev.
-;; Yasnippet triggers still expand on TAB and remain available via C-c c s / C-c c n.
+;; Keep completion sources focused: merge Yasnippet triggers into Eglot and Elisp
+;; via `cape-wrap-super' while leaving `cape-dabbrev' and `cape-file' out.
 (setq tab-always-indent 'complete
       completion-in-region-function #'consult-completion-in-region)
 
 (defun chamomile/start-scratch-completion ()
-  "Enable inline completion previews on the first scratch edit."
+  "Enable inline Elisp and snippet completion on the first scratch edit."
   (remove-hook 'post-self-insert-hook #'chamomile/start-scratch-completion t)
+  (setq-local completion-at-point-functions
+              '(chamomile/elisp-and-snippet-capf))
   (completion-preview-mode 1))
 
 (defun chamomile/prepare-scratch-completion ()
@@ -136,17 +161,33 @@
     (completion-preview-mode 1)))
 
 (defun chamomile/completion-for-eglot ()
-  "Enable inline completion previews while Eglot manages the buffer."
+  "Merge Eglot and snippet CAPFs while Eglot manages the buffer; restore on stop."
   (if (eglot-managed-p)
-      (completion-preview-mode 1)
+      (progn
+        (setq-local completion-at-point-functions
+                    (mapcar (lambda (capf)
+                              (if (eq capf #'eglot-completion-at-point)
+                                  #'chamomile/eglot-and-snippet-capf
+                                capf))
+                            completion-at-point-functions))
+        (completion-preview-mode 1))
+    (when (memq #'chamomile/eglot-and-snippet-capf completion-at-point-functions)
+      (setq-local completion-at-point-functions
+                  (mapcar (lambda (capf)
+                            (if (eq capf #'chamomile/eglot-and-snippet-capf)
+                                #'eglot-completion-at-point
+                              capf))
+                          completion-at-point-functions)))
     (unless buffer-file-name
       (when (bound-and-true-p completion-preview-mode)
         (completion-preview-mode -1)))))
 
 (defun chamomile/completion-for-elisp ()
-  "Enable inline completion previews in Emacs Lisp file buffers."
+  "Enable inline Elisp and snippet completion previews in `.el' file buffers."
   ;; Scratch inherits this hook but must use its own first-edit setup instead.
   (unless (derived-mode-p 'lisp-interaction-mode)
+    (setq-local completion-at-point-functions
+                '(chamomile/elisp-and-snippet-capf))
     (completion-preview-mode 1)))
 
 (defun chamomile/completion-for-org ()
@@ -169,7 +210,7 @@
          (org-mode . chamomile/completion-for-org)
          (eshell-mode . chamomile/completion-for-eshell))
   :custom
-  (completion-preview-minimum-symbol-length 3)
+  (completion-preview-minimum-symbol-length 1)
   :config
   ;; Cycle inline previews with M-n / M-p only while a preview is active.
   (keymap-set completion-preview-active-mode-map "M-n" #'completion-preview-next-candidate)

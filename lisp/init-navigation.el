@@ -61,12 +61,13 @@
   (unless noninteractive
     (savehist-mode 1)))
 
-;; Orderless: space-separated out-of-order matching in the minibuffer.
+;; Orderless: space-separated out-of-order matching with subsequence fuzzy matching.
 ;; Keep prefix/segment matching for file paths and Eglot semantic completions.
 (use-package orderless
   :defer t
   :init
   (setq completion-styles '(orderless basic)
+        orderless-matching-styles '(orderless-literal orderless-regexp orderless-flex)
         completion-category-defaults nil
         completion-category-overrides '((file (styles basic partial-completion))
                                         (eglot-capf (styles basic partial-completion)))
