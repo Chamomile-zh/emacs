@@ -395,7 +395,10 @@ Outside a project, prompt for a project directory.  Only its root path is saved.
   (eww-auto-rename-buffer 'title)
   (eww-search-prefix "https://duckduckgo.com/html/?q=")
   (eww-header-line-format "%t: %u")
-  (eww-download-directory "~/Downloads/"))
+  (eww-download-directory "~/Downloads/")
+  :config
+  ;; Ensure the redirected bookmark directory exists before saving bookmarks.
+  (make-directory eww-bookmarks-directory t))
 
 (provide 'init-navigation)
 ;;; init-navigation.el ends here
