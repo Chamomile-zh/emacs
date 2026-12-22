@@ -156,6 +156,18 @@
 (keymap-global-set "C-c c c" #'chamomile/compile)
 (keymap-global-set "C-c c r" #'chamomile/recompile)
 
+;; Ues q to quit when use C-u M-x compile
+(defun chamomile/compilation-comint-quit-or-insert ()
+  "Quit window if no process is running; otherwise insert `q'."
+  (interactive)
+  (if (get-buffer-process (current-buffer))
+      (self-insert-command 1)
+    (quit-window)))
+
+(with-eval-after-load 'compile
+  (keymap-set compilation-shell-minor-mode-map "q" #'chamomile/compilation-comint-quit-or-insert))
+
+
 ;; Display *compilation* in a bottom side window (30% height) and focus it automatically.
 (add-to-list 'display-buffer-alist
              '("\\`\\*compilation\\*\\'"
