@@ -8,7 +8,14 @@
   :config
   ;; Optional palette overrides, e.g., slightly darker background contrast:
   (setq zenburn-override-colors-alist '(("zenburn-bg" . "#383838")))
-  (load-theme 'zenburn t))
+  (load-theme 'zenburn t)
+  ;; Blend window fringes into the background and soften split borders.
+  (set-face-attribute 'fringe nil :background "#383838")
+  (dolist (face '(vertical-border
+                  window-divider
+                  window-divider-first-pixel
+                  window-divider-last-pixel))
+    (set-face-attribute face nil :foreground "#494949")))
 ;;;; GUI fonts
 
 (defun chamomile/setup-fonts (&optional frame)
