@@ -36,6 +36,13 @@
 (use-package cmake-mode
   :mode ("CMakeLists\\.txt\\'" "\\.cmake\\'"))
 
+(use-package meson-mode
+  :ensure t
+  :mode ("/meson\\(\\.build\\|_options\\.txt\\|\\.options\\)\\'" . meson-mode)
+  :custom
+  (meson-indent-basic 4))
+
+
 ;; Markdown Mode: syntax highlighting and editing commands for .md and .markdown.
 (use-package markdown-mode
   :mode ("\\.md\\'" "\\.markdown\\'"))

@@ -140,6 +140,9 @@
     "C-c s l" "load session"
     "C-c s u" "update current session"
     "C-c s d" "delete session"
+    ;; Translation: gt.el quick translate and overlay cleanup.
+    "C-c t"   "translate"
+    "C-c T"   "delete translation"
     ;; Web: built-in EWW browser.
     "C-c w"   "+Web"
     "C-c w w" "open url or search"

@@ -77,6 +77,7 @@
       tramp-persistency-file-name (expand-file-name "tramp" chamomile/cache-dir)
       gdb-window-configuration-directory (expand-file-name "gdb/" chamomile/cache-dir)
       eww-bookmarks-directory (expand-file-name "eww/" chamomile/cache-dir)
+      gt-ripe-words-file (expand-file-name "gt-known-words.txt" chamomile/cache-dir)
       url-configuration-directory (expand-file-name "url/" chamomile/cache-dir)
       url-cache-directory (expand-file-name "url/cache/" chamomile/cache-dir)
       url-cookie-file (expand-file-name "url/cookies" chamomile/cache-dir)

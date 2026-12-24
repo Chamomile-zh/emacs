@@ -291,5 +291,136 @@
     (advice-add 'emureader-dyn--load-doc :after
                 #'chamomile/emureader-decode-current-outline)))
 
+;;;; Translation
+
+;; Child-frame popup backend for gt.el in GUI frames; loaded on demand.
+(use-package posframe
+  :defer t)
+
+;; gt.el: async translation framework; uses DeepSeek via BUPT LLM gateway (en <-> zh).
+;; Credentials are read from ~/.authinfo (machine myai.bupt.edu.cn login apikey).
+;; Use C-c t to translate region or word at point, C-u C-c t to pick a preset translator.
+;; Selections render below the text via overlays (works in read-only buffers like EWW).
+;; Words at point use a posframe popup in GUI (auto-closes on next command or q).
+;; Press Backspace on/after a translation overlay or C-c T to remove it (C-u C-c T clears all).
+(defun chamomile/gt-overlays-near-point ()
+  "Return gt translation overlays overlapping the region or touching point."
+  (when (fboundp 'gt-overlay-render-get-overlays)
+    (if (use-region-p)
+        (gt-overlay-render-get-overlays (region-beginning) (region-end))
+      (or (gt-overlay-render-get-overlays (point))
+          (and (> (point) (point-min))
+               (gt-overlay-render-get-overlays (1- (point))))))))
+
+(defun chamomile/gt-overlay-delete-filter (cmd)
+  "Return CMD when a gt translation overlay overlaps the region or touches point."
+  (when (chamomile/gt-overlays-near-point)
+    cmd))
+
+(defun chamomile/gt-delete-overlays-near-point ()
+  "Delete gt translation overlays overlapping the region or touching point."
+  (interactive)
+  (when-let* ((ovs (chamomile/gt-overlays-near-point)))
+    (mapc #'delete-overlay ovs)
+    (message "Deleted %d translation overlay(s)." (length ovs)))
+  (when (and (fboundp 'gt-overlay-render-get-overlays)
+             (not (gt-overlay-render-get-overlays (point-min) (point-max))))
+    (chamomile/gt-overlay-mode -1)))
+
+(defvar chamomile/gt-overlay-mode-map
+  (let ((map (make-sparse-keymap)))
+    (keymap-set map "DEL"
+                '(menu-item "" chamomile/gt-delete-overlays-near-point
+                            :filter chamomile/gt-overlay-delete-filter))
+    map)
+  "Keymap active in buffers containing gt translation overlays.")
+
+(define-minor-mode chamomile/gt-overlay-mode
+  "Minor mode enabling Backspace deletion for gt translation overlays."
+  :lighter nil
+  :keymap chamomile/gt-overlay-mode-map)
+
+(defun chamomile/gt-wrap-overlay-text (src res)
+  "Format translation RES below SRC, wrapped to match EWW width or `fill-column'."
+  (let* ((wordp (gt-word-p nil src))
+         (target-width
+          (cond
+           ((and (derived-mode-p 'eww-mode)
+                 (boundp 'shr-max-width)
+                 (integerp shr-max-width))
+            shr-max-width)
+           ((integerp fill-column) fill-column)
+           (t 72)))
+         (win (get-buffer-window (current-buffer)))
+         (width (if win
+                    (max 36 (min target-width (- (window-body-width win) 4)))
+                  target-width))
+         (text (if wordp
+                   (string-trim res)
+                 (with-temp-buffer
+                   (insert (string-trim res))
+                   (let ((fill-column width))
+                     (fill-region (point-min) (point-max)))
+                   (buffer-string))))
+         (prefix (if wordp
+                     " "
+                   (if (or (looking-at "\n\n")
+                           (save-excursion (skip-chars-forward " \n\t") (eobp)))
+                       "\n\n"
+                     "\n"))))
+    (concat prefix text)))
+
+(defun chamomile/gt-sync-overlay-mode (&rest _)
+  "Enable `chamomile/gt-overlay-mode' while gt overlays exist in the buffer."
+  (when (fboundp 'gt-overlay-render-get-overlays)
+    (chamomile/gt-overlay-mode
+     (if (gt-overlay-render-get-overlays (point-min) (point-max)) 1 -1))))
+
+(use-package gt
+  :commands (gt-translate gt-setup gt-delete-render-overlays)
+  :bind (("C-c t" . gt-translate)
+         ("C-c T" . gt-delete-render-overlays))
+  :config
+  (setq gt-langs '(en zh)
+        gt-chatgpt-host "https://myai.bupt.edu.cn"
+        gt-chatgpt-path "/llm-gw/v1/chat/completions"
+        gt-chatgpt-model "deepseek-v4-flash"
+        ;; Match Zenburn palette instead of posframe's default pure white/black.
+        gt-pop-posframe-forecolor "#DCDCCC"
+        gt-pop-posframe-backcolor "#2B2B2B")
+  ;; Activate Backspace deletion only in buffers that actually have translation overlays.
+  (with-eval-after-load 'gt-render-overlay
+    (advice-add 'gt-delete-render-overlays :after #'chamomile/gt-sync-overlay-mode))
+  ;; Keep only the final answer and drop DeepSeek's reasoning_content field.
+  (require 'gt-engine-chatgpt)
+  (defclass chamomile/gt-chatgpt-content-parser (gt-chatgpt-parser) ())
+  (cl-defmethod gt-parse ((_ chamomile/gt-chatgpt-content-parser) (task gt-task))
+    (oset task res
+          (cl-loop for item in (oref task res)
+                   for msg = (alist-get 'message (let-alist item (aref .choices 0)))
+                   for content = (alist-get 'content msg)
+                   collect (if (stringp content) (string-trim content) ""))))
+  (cl-defmethod gt-parse ((_ chamomile/gt-chatgpt-content-parser) json-hunk)
+    (let* ((choice (ignore-errors (aref (alist-get 'choices json-hunk) 0)))
+           (content (alist-get 'content (alist-get 'delta choice)))
+           (finish (alist-get 'finish_reason choice)))
+      (list (if (stringp content) content "") finish)))
+  (defclass chamomile/gt-overlay-render (gt-overlay-render) ())
+  (cl-defmethod gt-output :after ((_ chamomile/gt-overlay-render) (translator gt-translator))
+    (when (and (= 3 (oref translator state))
+               (buffer-live-p (car (oref translator bounds))))
+      (with-current-buffer (car (oref translator bounds))
+        (chamomile/gt-sync-overlay-mode))))
+  (setq gt-default-translator
+        (gt-translator
+         :taker   (gt-taker)
+         :engines (gt-chatgpt-engine :parse (chamomile/gt-chatgpt-content-parser))
+         :render  (list (chamomile/gt-overlay-render
+                         :type 'after
+                         :if 'selection
+                         :rfmt #'chamomile/gt-wrap-overlay-text)
+                        (gt-posframe-pop-render :if (lambda (&rest _) (display-graphic-p)))
+                        (gt-buffer-render)))))
+
 (provide 'init-editor)
 ;;; init-editor.el ends here
