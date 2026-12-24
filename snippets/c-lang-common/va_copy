@@ -1,5 +1,0 @@
-# -*- mode: snippet -*-
-# name: va_copy(dest, src)
-# key: va_copy
-# --
-va_copy(${1:dest}, ${2:src})$0

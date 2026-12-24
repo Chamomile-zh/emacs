@@ -1,5 +1,0 @@
-# -*- mode: snippet -*-
-# name: va_arg(ap, type)
-# key: va_arg
-# --
-va_arg(${1:ap}, ${2:type})$0

@@ -17,7 +17,6 @@ A personal GNU Emacs configuration designed around restraint, fast startup, lazy
 ├── early-init.el   # Pre-init tuning, cache redirection, load-path filter, quickstart, initial frame
 ├── init.el         # Module load order entry point
 ├── lisp/           # Modular configuration (init-*.el)
-├── snippets/       # Curated local Yasnippet templates
 ├── vendor/         # Vendored single-file packages (e.g. simpcc-mode)
 ├── assets/         # Static assets (dashboard banner)
 └── cache/          # Runtime data, sessions, and caches (gitignored)
@@ -28,7 +27,7 @@ Each module in =lisp/= owns a single concern:
 - =init-packages.el=: Package archives (GNU ELPA & MELPA), =custom.el= isolation, and =use-package= defaults.
 - =init-session.el=: Manual named desktop snapshots (files, frames, and window layouts).
 - =init-ui.el=: Theme, GUI fonts, modeline with Git diff stats, =which-key= prefix labels, line numbers, and dashboard.
-- =init-editor.el=: Editing defaults, undo tree (=vundo=), snippets, multiple cursors, trailing whitespace, and document reading (=emureader=).
+- =init-editor.el=: Editing defaults, undo tree (=vundo=), multiple cursors, trailing whitespace, translation (=gt= / =posframe=), and document reading (=emureader=).
 - =init-navigation.el=: Minibuffer completion (=vertico=, =orderless=, =marginalia=, =consult=), Git (=magit=, =diff-hl=), windows (=ace-window=, =winner=), =eshell=, projects, and file lookup.
 - =init-dired.el=: Dired/Wdired workflow, SVG icons, external file opening, Git-ignored dimming, and image thumbnails.
 - =init-languages.el=: Language major modes and context-aware project compilation.

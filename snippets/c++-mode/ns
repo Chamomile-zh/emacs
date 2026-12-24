@@ -1,7 +1,0 @@
-# -*- mode: snippet -*-
-# name: Namespace block
-# key: nsb
-# --
-namespace ${1:Namespace} {
-$0
-}  // namespace $1

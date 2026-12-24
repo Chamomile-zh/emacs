@@ -70,7 +70,7 @@
   (setq which-key-idle-delay 0.5)
   :config
   (which-key-add-key-based-replacements
-    ;; Code: LSP actions, diagnostics, build, whitespace, and snippets.
+    ;; Code: LSP actions, diagnostics, build, and whitespace.
     "C-c c"   "+Code"
     "C-c c a" "code actions"
     "C-c c R" "rename symbol"
@@ -86,8 +86,6 @@
     "C-c c c" "compile"
     "C-c c r" "recompile"
     "C-c c w" "clean trailing whitespace"
-    "C-c c s" "insert snippet"
-    "C-c c n" "new snippet"
     ;; Window layout history (Winner).
     "C-c <left>"  "winner undo"
     "C-c <right>" "winner redo"
@@ -149,7 +147,6 @@
     "C-c w b" "bookmarks"
     "C-c w o" "open url at point"
     ;; Built-in and secondary prefixes.
-    "C-c &"   "+Snippets (default)"
     "C-x p"   "+Project (built-in)"
     "M-g"     "+Goto"
     "M-g g"   "goto line"

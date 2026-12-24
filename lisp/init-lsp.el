@@ -111,31 +111,13 @@
   (eldoc-echo-area-use-multiline-p nil)
   (eldoc-echo-area-prefer-doc-buffer t))
 
-;;;; Snippet completion
-
-(defun chamomile/snippet-capf ()
-  "Offer snippet candidates only when Yasnippet is enabled in this buffer."
-  (when (bound-and-true-p yas-minor-mode)
-    (yasnippet-capf)))
-
-(use-package yasnippet-capf
-  :commands yasnippet-capf
-  :init
-  ;; Keep a fallback for modes without a dedicated merged completion source.
-  (add-hook 'completion-at-point-functions #'chamomile/snippet-capf t))
-
-(defun chamomile/eglot-and-snippet-capf ()
-  "Merge semantic Eglot candidates and snippet triggers without losing either."
-  (cape-wrap-super #'eglot-completion-at-point #'chamomile/snippet-capf))
-
 ;;;; Corfu: automatic completion popups
 
 ;; Show automatic popups in Eglot-managed files and *scratch* without manual triggering.
 ;; Select with M-n / M-p or arrow keys, accept with RET, and dismiss with C-g.
 (defun chamomile/elisp-and-buffer-capf ()
-  "Merge Elisp symbols, buffer words, and snippet triggers."
-  (cape-wrap-super #'elisp-completion-at-point #'cape-dabbrev
-                   #'chamomile/snippet-capf))
+  "Merge Elisp symbols and buffer words."
+  (cape-wrap-super #'elisp-completion-at-point #'cape-dabbrev))
 
 (defun chamomile/corfu-start-in-scratch ()
   "Enable automatic Elisp and buffer-word completion on the first scratch edit."
@@ -164,22 +146,8 @@
   "Enable automatic completion while Eglot manages the buffer."
   (if (eglot-managed-p)
       (progn
-        (setq-local corfu-auto t
-                    completion-at-point-functions
-                    (mapcar (lambda (capf)
-                              (if (eq capf #'eglot-completion-at-point)
-                                  #'chamomile/eglot-and-snippet-capf
-                                capf))
-                            completion-at-point-functions))
+        (setq-local corfu-auto t)
         (corfu-mode 1))
-    ;; Eglot normally restores this variable itself; also handle manual hook runs.
-    (when (memq #'chamomile/eglot-and-snippet-capf completion-at-point-functions)
-      (setq-local completion-at-point-functions
-                  (mapcar (lambda (capf)
-                            (if (eq capf #'chamomile/eglot-and-snippet-capf)
-                                #'eglot-completion-at-point
-                              capf))
-                          completion-at-point-functions)))
     (unless buffer-file-name
       (kill-local-variable 'corfu-auto)
       (when (bound-and-true-p corfu-mode)
@@ -196,13 +164,13 @@
     (corfu-mode 1)))
 
 ;; Enable automatic Corfu completion in Org buffers.
-;; Take over org-tempo structure blocks under #begin / #+begin / #src and merge snippets with dabbrev.
-(defun chamomile/org-block--snippet (block)
-  "Return a Yasnippet template string for Org structure BLOCK."
+;; Take over org-tempo structure blocks under #begin / #+begin / #src.
+(defun chamomile/org-block--template (block)
+  "Return an Org structure template string for BLOCK."
   (let ((head (car (split-string block))))
     (if (member block '("src" "export"))
-        (format "#+begin_%s $1\n$0\n#+end_%s" block head)
-      (format "#+begin_%s\n$0\n#+end_%s" block head))))
+        (format "#+begin_%s \n\n#+end_%s" block head)
+      (format "#+begin_%s\n\n#+end_%s" block head))))
 
 (defun chamomile/org-block--candidates ()
   "Build Corfu block candidates from `org-structure-template-alist', placing `src' first."
@@ -223,8 +191,7 @@
                    (string-remove-prefix "begin_" cand))))
     (with-current-buffer (get-buffer-create " *chamomile-org-block-doc*")
       (erase-buffer)
-      (insert (replace-regexp-in-string
-               "\\$[0-9]+" "" (chamomile/org-block--snippet block)))
+      (insert (chamomile/org-block--template block))
       (current-buffer))))
 
 (defun chamomile/org-block--expand (cand status)
@@ -236,16 +203,14 @@
            (beg (save-excursion
                   (beginning-of-line)
                   (skip-chars-forward " \t")
-                  (point)))
-           (snippet (chamomile/org-block--snippet block)))
-      (if (bound-and-true-p yas-minor-mode)
-          (yas-expand-snippet snippet beg end)
-        (delete-region beg end)
-        (insert (replace-regexp-in-string "\\$[0-9]+" "" snippet))))))
-
-(defun chamomile/org-and-snippet-capf ()
-  "Merge snippet triggers and buffer words for Org buffers."
-  (cape-wrap-super #'chamomile/snippet-capf #'cape-dabbrev))
+                  (point))))
+      (delete-region beg end)
+      (let ((start (point)))
+        (insert (chamomile/org-block--template block))
+        (goto-char start)
+        (if (member block '("src" "export"))
+            (end-of-line)
+          (forward-line 1))))))
 
 (defun chamomile/corfu-for-org ()
   "Enable automatic Corfu completion in Org buffers."
@@ -253,7 +218,7 @@
               completion-at-point-functions
               '(pcomplete-completions-at-point
                 cape-file
-                chamomile/org-and-snippet-capf))
+                cape-dabbrev))
   (corfu-mode 1))
 
 ;; Enable Corfu completion in Eshell.

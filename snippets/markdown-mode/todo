@@ -1,5 +1,0 @@
-# -*- mode: snippet -*-
-# name: HTML TODO comment
-# key: todo
-# --
-<!-- TODO: ${1:`(or yas-selected-text "Describe the task")`} -->$0
