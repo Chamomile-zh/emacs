@@ -170,11 +170,90 @@
       auto-window-vscroll nil
       scroll-preserve-screen-position t
       highlight-nonselected-windows nil
-      display-line-numbers-type 'relative)
+      display-line-numbers-type 'relative
+      display-line-numbers-width 4
+      display-line-numbers-widen t
+      split-width-threshold 170
+      split-height-threshold nil
+      window-combination-resize t
+      use-dialog-box nil
+      use-file-dialog nil
+      frame-title-format
+      '(:eval
+        (if-let* ((proj (and (featurep 'project)
+                             (fboundp 'project-current)
+                             (project-current nil))))
+            (concat "Emacs - [p] " (project-name proj))
+          (concat "Emacs - " (buffer-name)))))
 (setq-default cursor-in-non-selected-windows nil)
 (column-number-mode 1)
 (dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook))
   (add-hook hook #'display-line-numbers-mode))
+
+;;;; Messages buffer highlighting
+
+;; Highlight errors, timings, and noisy load lines in *Messages* for quicker debugging.
+(defun chamomile/messages-font-lock-setup ()
+  "Enable lightweight syntax highlighting inside the *Messages* buffer."
+  (unless font-lock-defaults
+    (setq-local font-lock-defaults '(nil nil nil nil nil)))
+  (font-lock-add-keywords nil
+                          '(("^Loading .*"                       0 'shadow prepend)
+                            ("^Package .*"                       0 'shadow prepend)
+                            ("^For information abou.*"           0 'shadow prepend)
+                            ("^Importing package-keyring.gpg.*"  0 'shadow prepend)
+                            ("^.*[Ee]rror:? .*"                  0 'compilation-error prepend)
+                            ("\\[.* times\\]"                    0 'font-lock-regexp-face prepend)
+                            ("done$"                             0 'font-lock-regexp-face prepend)
+                            ("^>>>.*"                            0 'font-lock-function-name-face prepend)))
+  (font-lock-mode 1)
+  (font-lock-flush)
+  (font-lock-ensure))
+
+(add-hook 'messages-buffer-mode-hook #'chamomile/messages-font-lock-setup)
+(with-current-buffer (messages-buffer)
+  (chamomile/messages-font-lock-setup))
+
+;;;; Window layout rules
+
+;; Keep temporary, diagnostic, and tool buffers in predictable side windows.
+(dolist (rule '(("\\`\\*\\(Backtrace\\|Warnings\\|Compile-Log\\|Messages\\|Bookmark List\\|Occur\\|eldoc\\)\\*\\'"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . bottom)
+                 (slot . 0)
+                 (window-height . 0.25))
+                ("\\`\\*\\(grep\\|xref\\|find\\|eshell\\)\\*\\'"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . bottom)
+                 (slot . 1)
+                 (window-height . 0.25))
+                ("\\`\\*Flymake diagnostics"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . bottom)
+                 (slot . 1)
+                 (window-height . 0.25))
+                ("\\`\\*compilation\\*\\'"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . bottom)
+                 (slot . 2)
+                 (window-height . 0.3)
+                 (body-function . select-window))
+                ("\\`\\*image-dired\\*\\'"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . bottom)
+                 (slot . 2)
+                 (window-height . 0.3))
+                ("\\`\\*[Hh]elp\\*\\'"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . right)
+                 (slot . 0)
+                 (window-width . 75))
+                ("\\`\\*Ibuffer\\*\\'"
+                 (display-buffer-reuse-window display-buffer-in-side-window)
+                 (side . right)
+                 (slot . 1)
+                 (window-width . 90))))
+  (add-to-list 'display-buffer-alist rule))
 
 ;;;; Startup dashboard
 
@@ -224,6 +303,7 @@
   :config
   ;; Keep system debug sources and TRAMP remote paths out of recent files.
   (with-eval-after-load 'recentf
+    (setq recentf-max-saved-items 300)
     (dolist (re '("\\`/usr/src/debug/" "/debuginfod_client/"
                   "\\`/\\(?:ssh\\|su\\|sudo\\):"))
       (add-to-list 'recentf-exclude re)))

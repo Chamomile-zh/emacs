@@ -56,6 +56,8 @@
   (eglot-events-buffer-config '(:size 0 :format full))
   (eglot-ignored-server-capabilities '(:documentOnTypeFormattingProvider))
   :config
+  (with-eval-after-load 'jsonrpc
+    (setq jsonrpc-event-hook nil))
   ;; Share clangd between Simple C and C++ buffers, retaining valid LSP IDs.
   ;; Let clangd discover compile_commands.json rather than forcing a build directory.
   (add-to-list 'eglot-server-programs
@@ -85,14 +87,6 @@
               ("M-p"     . flymake-goto-prev-error)
               ("C-c c d" . flymake-show-buffer-diagnostics)
               ("C-c c D" . flymake-show-project-diagnostics))
-  :init
-  ;; Open the Flymake diagnostics buffer in a bottom side window.
-  (add-to-list 'display-buffer-alist
-               '("\\`\\*Flymake diagnostics"
-                 (display-buffer-reuse-window display-buffer-in-side-window)
-                 (side . bottom)
-                 (slot . 1)
-                 (window-height . 0.25)))
   :custom
   ;; Display the most severe diagnostic at the end of each line (Emacs 30+).
   ;; Use t instead of 'short to show all diagnostics on the line.

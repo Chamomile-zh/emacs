@@ -134,12 +134,7 @@ Only inspect entries already listed by Dired; never scan the working tree."
           image-dired-tags-db-file (expand-file-name "tags.el" directory)
           image-dired-temp-rotate-image-file (expand-file-name "temp-rotate-image" directory)
           image-dired-thumbnail-storage 'image-dired
-          image-dired-thumb-size 150)
-    (add-to-list 'display-buffer-alist
-                 '("\\`\\*image-dired\\*\\'"
-                   (display-buffer-reuse-window display-buffer-in-side-window)
-                   (side . bottom)
-                   (window-height . 0.3))))
+          image-dired-thumb-size 150))
   :config
   (make-directory image-dired-dir t))
 

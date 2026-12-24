@@ -61,6 +61,9 @@
       select-enable-primary t
       save-interprogram-paste-before-kill t
       kill-do-not-save-duplicates t
+      kill-region-dwim 'emacs-word
+      delete-pair-blink-delay 0
+      delete-pair-push-mark t
       sentence-end-double-space nil
       require-final-newline t
       lazy-highlight-initial-delay 0
@@ -68,9 +71,26 @@
       text-mode-ispell-word-completion nil
       set-mark-command-repeat-pop t
       enable-local-eval nil
-      help-window-select t)
+      help-window-select t
+      elisp-fontify-semantically t
+      save-place-limit 600
+      auto-revert-remote-files nil
+      auto-revert-avoid-polling t
+      show-paren-delay 0
+      show-paren-context-when-offscreen t
+      uniquify-buffer-name-style 'forward
+      uniquify-strip-common-suffix t
+      uniquify-after-kill-buffer-flag t)
 (setq-default indent-tabs-mode nil
               tab-width 4)
+(modify-coding-system-alist 'file "" 'utf-8)
+
+;; Ergonomic remaps for stock editing and buffer commands.
+(keymap-global-set "<remap> <capitalize-word>" #'capitalize-dwim)
+(keymap-global-set "<remap> <downcase-word>" #'downcase-dwim)
+(keymap-global-set "<remap> <upcase-word>" #'upcase-dwim)
+(keymap-global-set "<remap> <kill-buffer>" #'kill-current-buffer)
+(keymap-global-set "<remap> <delete-horizontal-space>" #'cycle-spacing)
 
 ;; Close pairs automatically; typing replaces the active selection.
 (electric-pair-mode 1)
@@ -221,6 +241,23 @@
 (with-eval-after-load 'elisp-mode
   (chamomile/sync-elisp-flymake-load-path)
   (keymap-set emacs-lisp-mode-map "C-c C-j" #'eval-print-last-sexp))
+
+;; C-x C-e: show the evaluation result as a 3-second inline overlay (prefix inserts it).
+(defun chamomile/eval-last-sexp-overlay (arg)
+  "Evaluate the preceding sexp and display the result inline as an overlay.
+With prefix ARG, insert the result directly into the buffer instead."
+  (interactive "P")
+  (let* ((arrow (if (char-displayable-p ?⇒) " ; ⇒ " " ; => "))
+         (value (elisp--eval-last-sexp nil))
+         (str (concat arrow (format "%S" value))))
+    (if arg
+        (insert str)
+      (let ((ov (make-overlay (point) (point))))
+        (overlay-put ov 'after-string
+                     (propertize str 'face 'font-lock-comment-face))
+        (run-with-timer 3 nil (lambda (o) (delete-overlay o)) ov)))))
+
+(keymap-global-set "C-x C-e" #'chamomile/eval-last-sexp-overlay)
 
 ;;;; Document reading (PDF / EPUB)
 

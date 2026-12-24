@@ -63,30 +63,58 @@
 
 (defvar chamomile/cache-dir (expand-file-name "cache/" user-emacs-directory)
   "Directory for local Emacs history, session state, and generated caches.")
-(unless (file-directory-p chamomile/cache-dir)
-  (make-directory chamomile/cache-dir t))
 
-;; Centralize state file paths here; init-editor.el configures auto-save copies.
-(setq save-place-file (expand-file-name "places.eld" chamomile/cache-dir)
-      project-list-file (expand-file-name "projects.eld" chamomile/cache-dir)
-      bookmark-default-file (expand-file-name "bookmarks.eld" chamomile/cache-dir)
-      recentf-save-file (expand-file-name "recentf.eld" chamomile/cache-dir)
-      savehist-file (expand-file-name "history" chamomile/cache-dir)
-      auto-save-list-file-prefix (expand-file-name "auto-save-list/.saves-" chamomile/cache-dir)
-      eshell-directory-name (expand-file-name "eshell/" chamomile/cache-dir)
-      tramp-persistency-file-name (expand-file-name "tramp" chamomile/cache-dir)
-      gdb-window-configuration-directory (expand-file-name "gdb/" chamomile/cache-dir)
-      eww-bookmarks-directory (expand-file-name "eww/" chamomile/cache-dir)
-      gt-ripe-words-file (expand-file-name "gt-known-words.txt" chamomile/cache-dir)
-      url-configuration-directory (expand-file-name "url/" chamomile/cache-dir)
-      url-cache-directory (expand-file-name "url/cache/" chamomile/cache-dir)
-      url-cookie-file (expand-file-name "url/cookies" chamomile/cache-dir)
-      url-history-file (expand-file-name "url/history" chamomile/cache-dir)
-      ;; Built-in Transient stores history in user-emacs-directory/transient/ by default.
-      ;; Set these before Transient first loads (e.g. via Magit) to avoid old paths.
-      transient-history-file (expand-file-name "transient/history.el" chamomile/cache-dir)
-      transient-levels-file (expand-file-name "transient/levels.el" chamomile/cache-dir)
-      transient-values-file (expand-file-name "transient/values.el" chamomile/cache-dir))
+;; Centralize runtime state paths here; trailing slashes mark directories to create directly.
+(defconst chamomile/cache-paths
+  '((save-place-file                    . "places.eld")
+    (project-list-file                  . "projects.eld")
+    (bookmark-default-file              . "bookmarks.eld")
+    (recentf-save-file                  . "recentf.eld")
+    (savehist-file                      . "history")
+    (auto-save-list-file-prefix         . "auto-save-list/.saves-")
+    (eshell-directory-name              . "eshell/")
+    (tramp-persistency-file-name        . "tramp")
+    (gdb-window-configuration-directory . "gdb/")
+    (eww-bookmarks-directory            . "eww/")
+    (gt-ripe-words-file                 . "gt-known-words.txt")
+    (url-configuration-directory        . "url/")
+    (url-cache-directory                . "url/cache/")
+    (url-cookie-file                    . "url/cookies")
+    (url-history-file                   . "url/history")
+    ;; Built-in Transient stores history in user-emacs-directory/transient/ by default.
+    ;; Set these before Transient first loads (e.g. via Magit) to avoid old paths.
+    (transient-history-file             . "transient/history.el")
+    (transient-levels-file              . "transient/levels.el")
+    (transient-values-file              . "transient/values.el")
+    (auto-save-dir                      . "auto-save/")
+    (sessions-dir                       . "sessions/")
+    (image-dired-dir                    . "image-dired/"))
+  "Alist mapping cache keys to paths relative to `chamomile/cache-dir'.")
+
+(defun chamomile/cache-path (key)
+  "Return the absolute path for KEY in `chamomile/cache-paths'."
+  (let ((rel (cdr (assq key chamomile/cache-paths))))
+    (unless rel
+      (error "Unknown cache path key: %S" key))
+    (expand-file-name rel chamomile/cache-dir)))
+
+(defun chamomile/ensure-cache-dirs ()
+  "Create every directory referenced by `chamomile/cache-paths'."
+  (make-directory chamomile/cache-dir t)
+  (dolist (entry chamomile/cache-paths)
+    (let* ((abs (expand-file-name (cdr entry) chamomile/cache-dir))
+           (dir (if (directory-name-p abs) abs (file-name-directory abs))))
+      (if (memq (car entry) '(auto-save-dir auto-save-list-file-prefix))
+          (with-file-modes #o700
+            (make-directory dir t))
+        (make-directory dir t)))))
+
+(chamomile/ensure-cache-dirs)
+
+(dolist (entry chamomile/cache-paths)
+  (let ((sym (car entry)))
+    (unless (memq sym '(auto-save-dir sessions-dir image-dired-dir))
+      (set sym (expand-file-name (cdr entry) chamomile/cache-dir)))))
 
 ;;;; load-path filtering (startup optimization)
 ;; Adapted from https://emacs-china.org/t/emacs/30532/5
@@ -179,6 +207,38 @@
 
 ;; Keep the background 95% opaque without affecting text.
 (add-to-list 'default-frame-alist '(alpha-background . 95))
+
+;; Mask the initial GUI frame with the Zenburn background to prevent a white flash.
+(defconst chamomile/startup-mask-color "#383838"
+  "Background/foreground color used to mask the initial GUI frame while booting.")
+
+(defvar chamomile/masked-mode-line-format nil
+  "Saved default `mode-line-format' restored once startup finishes.")
+
+(defun chamomile/avoid-initial-flash ()
+  "Temporarily mask the initial GUI frame with `chamomile/startup-mask-color'."
+  (when initial-window-system
+    (setq chamomile/masked-mode-line-format (default-value 'mode-line-format))
+    (setq-default mode-line-format nil)
+    (set-face-attribute 'default nil
+                        :background chamomile/startup-mask-color
+                        :foreground chamomile/startup-mask-color)))
+
+(defun chamomile/reset-startup-mask ()
+  "Restore the default face and mode-line after init completes."
+  (when initial-window-system
+    (when (null (default-value 'mode-line-format))
+      (setq-default mode-line-format chamomile/masked-mode-line-format))
+    (set-face-attribute 'default nil
+                        :background 'unspecified
+                        :foreground 'unspecified)
+    (dolist (param '(background-color foreground-color))
+      (when (equal (alist-get param default-frame-alist) chamomile/startup-mask-color)
+        (setq default-frame-alist (assq-delete-all param default-frame-alist))))
+    (custom-theme-recalc-face 'default)))
+
+(chamomile/avoid-initial-flash)
+(add-hook 'after-init-hook #'chamomile/reset-startup-mask)
 
 ;; Disable implied frame resizing for tiling window managers (MangoWC / niri).
 (setq frame-inhibit-implied-resize t

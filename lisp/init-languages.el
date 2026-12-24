@@ -175,13 +175,7 @@
   (keymap-set compilation-shell-minor-mode-map "q" #'chamomile/compilation-comint-quit-or-insert))
 
 
-;; Display *compilation* in a bottom side window (30% height) and focus it automatically.
-(add-to-list 'display-buffer-alist
-             '("\\`\\*compilation\\*\\'"
-               (display-buffer-reuse-window display-buffer-in-side-window)
-               (side . bottom)
-               (window-height . 0.3)
-               (body-function . select-window)))
+;; *compilation* window placement is centralized in init-ui.el.
 
 ;; ANSI Color: render compilation process escape sequences as colors.
 (use-package ansi-color

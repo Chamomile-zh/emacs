@@ -12,12 +12,29 @@
       remote-file-name-inhibit-auto-save t
       remote-file-name-inhibit-auto-save-visited t
       remote-file-name-inhibit-delete-by-moving-to-trash t
-      ediff-window-setup-function 'ediff-setup-windows-plain)
+      ediff-window-setup-function 'ediff-setup-windows-plain
+      ediff-split-window-function 'split-window-horizontally)
 (setq-default imenu-auto-rescan t)
 (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
 
+(when (executable-find "rg")
+  (setq xref-search-program 'ripgrep
+        grep-command "rg -nS --no-heading "))
+
 (with-eval-after-load 'tramp
-  (setq tramp-use-scp-direct-remote-copying t))
+  (setq tramp-use-scp-direct-remote-copying t
+        tramp-copy-size-limit (* 2 1024 1024)
+        tramp-verbose 1
+        vc-ignore-dir-regexp
+        (format "\\(%s\\)\\|\\(%s\\)"
+                vc-ignore-dir-regexp
+                tramp-file-name-regexp))
+  (connection-local-set-profile-variables
+   'remote-direct-async-process
+   '((tramp-direct-async-process . t)))
+  (connection-local-set-profiles
+   '(:application tramp :protocol "scp")
+   'remote-direct-async-process))
 
 ;; Make C-g close an active minibuffer even when focus is in another window.
 (defun chamomile/quit-current-context (quit)
@@ -56,7 +73,8 @@
   :init
   (when (boundp 'chamomile/cache-dir)
     (setq savehist-file (expand-file-name "history" chamomile/cache-dir)))
-  (setq savehist-additional-variables
+  (setq history-length 300
+        savehist-additional-variables
         '(search-ring regexp-search-ring mark-ring global-mark-ring))
   (unless noninteractive
     (savehist-mode 1)))
@@ -225,15 +243,10 @@
         (eshell)))))
 
 ;; Eshell: toggle a 25%-height bottom shell drawer with C-c e.
+;; Window placement is centralized in init-ui.el.
 (use-package eshell
   :ensure nil
   :bind ("C-c e" . chamomile/eshell-toggle)
-  :init
-  (add-to-list 'display-buffer-alist
-               '("\\`\\*eshell\\*\\'"
-                 (display-buffer-in-side-window)
-                 (side . bottom)
-                 (window-height . 0.25)))
   :config
   ;; Compact prompt displaying the abbreviated working directory and arrow.
   (setq eshell-prompt-regexp "^[^❯\n]*❯ "
