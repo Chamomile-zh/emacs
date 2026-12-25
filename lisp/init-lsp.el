@@ -105,6 +105,22 @@
   (eldoc-echo-area-use-multiline-p nil)
   (eldoc-echo-area-prefer-doc-buffer t))
 
+;;;; LSP snippet expansion
+
+;; Bare Yasnippet engine only (no community collection, no snippet directories, no CAPF).
+;; Eglot checks (fboundp 'yas-minor-mode) to advertise snippetSupport and expand function
+;; calls with parentheses and TAB-navigable parameter placeholders.
+(defun chamomile/eglot-enable-snippets ()
+  "Toggle `yas-minor-mode' to match whether Eglot manages the current buffer."
+  (yas-minor-mode (if (eglot-managed-p) 1 -1)))
+
+(use-package yasnippet
+  :commands (yas-minor-mode yas-expand-snippet)
+  :hook (eglot-managed-mode . chamomile/eglot-enable-snippets)
+  :init
+  (setq yas-snippet-dirs nil
+        yas-verbosity 0))
+
 ;;;; Corfu: automatic completion popups
 
 ;; Show automatic popups in Eglot-managed files and *scratch* without manual triggering.
